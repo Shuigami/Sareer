@@ -1,0 +1,17 @@
+[project]
+name = "sareer-training"
+version = "0.1.0"
+description = "Physique et (plus tard) entraînement de l'ornithoptère Sareer"
+requires-python = "==3.12.*"
+# mujoco doit rester à la même version que @mujoco/mujoco dans web/package.json.
+dependencies = ["matplotlib", "mujoco==4.2.0", "numpy"]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

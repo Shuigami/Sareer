@@ -1,0 +1,42 @@
+# Sareer
+
+Labo web inspiré de Dune, pour un portfolio. Trois expériences, dans l'ordre : (1) ornithoptère piloté par RL,
+(2) marche face à un ver, (3) dunes en temps réel. **On ne travaille que sur la 1. Pas d'abstractions pour les 2 et 3.**
+
+## Architecture
+
+- `models/` : MJCF, source unique pour Python et web. `gait.json` : battement par défaut.
+  `reference_trajectory.json` : généré, ne pas éditer.
+- `training/` : Python 3.12 (uv), MuJoCo. À venir : Gymnasium, Stable-Baselines3 (PPO), export ONNX.
+- `web/` : Vite, TypeScript, Three.js, `@mujoco/mujoco` (WASM officiel). À venir : onnxruntime-web.
+- `docs/physics.md` : hypothèses physiques, résultats, tolérances.
+- Site 100 % statique : ni backend ni base de données.
+- Production : VPS derrière un Caddy existant, sareer.shuii.net. Ne pas déployer sans demande.
+- Machine de dev : Ryzen 7 9700X (8 cœurs), RTX 4060, 32 Go. Entraînement sur CPU, environnements parallèles, pas de MJX.
+
+## Règles
+
+- Versions et API de MuJoCo (Python et JS) : vérifier dans la doc officielle, pas de mémoire. Même version des deux
+  côtés (`training/pyproject.toml` et `web/package.json`).
+- Unités SI. Toute hypothèse physique est écrite et justifiée dans `docs/physics.md`.
+- Ne jamais ajuster un paramètre physique en silence pour que ça vole. Si ça ne vole pas, montrer les chiffres.
+- Seeds fixées, configs d'entraînement versionnées, checkpoints hors de git.
+- Projet de fan non officiel : mention dans le README et en bas du site. Aucun visuel, son, logo ou modèle 3D des films.
+- Ni issue, ni push, ni déploiement sans accord.
+
+## Commandes
+
+Dans `training/` :
+
+- `uv run pytest`
+- `uv run measure_lift.py` : balayage de portance, écrit `docs/lift_sweep.*`
+- `uv run make_reference.py` : à relancer après tout changement de `models/` ou du battement, puis `pnpm test`
+
+Dans `web/` : `pnpm dev`, `pnpm test`, `pnpm build`.
+
+## Pièges
+
+- Le battement est écrit deux fois : `training/gait.py` et `web/src/gait.ts`. Modifier les deux ; la parité est testée.
+- `actuator_force` est faux avec `implicitfast` : voir `measure_lift.py`.
+- Le corps est tenu par la soudure `hold`. Vol libre : `data.eq_active[0] = 0`.
+- Dans l'app Claude sous Windows, les Python téléchargés par uv sont cassés : utiliser le Python 3.12 du système.

@@ -1,0 +1,63 @@
+<!-- Unités SI. Chaque valeur est justifiée dans docs/physics.md. Repère : x avant, y gauche, z haut. -->
+<mujoco model="ornithopter">
+  <compiler angle="radian"/>
+  <option timestep="0.0005" integrator="implicitfast" gravity="0 0 -9.81" density="1.225" viscosity="1.789e-5"/>
+
+  <default>
+    <!-- Aucune collision : seules les forces aérodynamiques comptent pour l'instant. -->
+    <geom type="ellipsoid" contype="0" conaffinity="0" fluidshape="ellipsoid" fluidcoef="0.5 0.25 1.5 1.0 1.0"/>
+    <default class="wing">
+      <geom size="0.05 0.15 0.001" mass="0.008" rgba="0.80 0.62 0.38 0.9"/>
+    </default>
+    <default class="stroke">
+      <position kp="195" kv="0.41" ctrlrange="-1.4 1.4"/>
+    </default>
+    <default class="pitch">
+      <position kp="3.55" kv="0.0075" ctrlrange="0 3.1416"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <body name="body">
+      <freejoint name="root"/>
+      <geom name="body" size="0.12 0.035 0.035" mass="0.268" rgba="0.36 0.28 0.22 1"/>
+      <!-- stroke > 0 : l'aile va vers l'avant. pitch = 0 : corde horizontale ; pitch > 0 : bord d'attaque vers le haut. -->
+      <body name="front_left" pos="0.08 0.05 0.04" childclass="wing">
+        <joint name="front_left_stroke" axis="0 0 -1"/>
+        <joint name="front_left_pitch" axis="0 -1 0"/>
+        <geom name="front_left" pos="0 0.15 0"/>
+      </body>
+      <body name="front_right" pos="0.08 -0.05 0.04" childclass="wing">
+        <joint name="front_right_stroke" axis="0 0 1"/>
+        <joint name="front_right_pitch" axis="0 -1 0"/>
+        <geom name="front_right" pos="0 -0.15 0"/>
+      </body>
+      <body name="rear_left" pos="-0.08 0.05 0.04" childclass="wing">
+        <joint name="rear_left_stroke" axis="0 0 -1"/>
+        <joint name="rear_left_pitch" axis="0 -1 0"/>
+        <geom name="rear_left" pos="0 0.15 0"/>
+      </body>
+      <body name="rear_right" pos="-0.08 -0.05 0.04" childclass="wing">
+        <joint name="rear_right_stroke" axis="0 0 1"/>
+        <joint name="rear_right_pitch" axis="0 -1 0"/>
+        <geom name="rear_right" pos="0 -0.15 0"/>
+      </body>
+    </body>
+  </worldbody>
+
+  <equality>
+    <!-- Banc d'essai : fixe le corps au monde. Vol libre : data.eq_active[0] = 0. -->
+    <weld name="hold" body1="body" solref="0.001 1" solimp="0.9999 0.9999 0.001"/>
+  </equality>
+
+  <actuator>
+    <position class="stroke" name="front_left_stroke" joint="front_left_stroke"/>
+    <position class="pitch" name="front_left_pitch" joint="front_left_pitch"/>
+    <position class="stroke" name="front_right_stroke" joint="front_right_stroke"/>
+    <position class="pitch" name="front_right_pitch" joint="front_right_pitch"/>
+    <position class="stroke" name="rear_left_stroke" joint="rear_left_stroke"/>
+    <position class="pitch" name="rear_left_pitch" joint="rear_left_pitch"/>
+    <position class="stroke" name="rear_right_stroke" joint="rear_right_stroke"/>
+    <position class="pitch" name="rear_right_pitch" joint="rear_right_pitch"/>
+  </actuator>
+</mujoco>

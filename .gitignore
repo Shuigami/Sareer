@@ -1,0 +1,17 @@
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Web
+node_modules/
+dist/
+
+# Entraînement : jamais dans git
+checkpoints/
+runs/
+
+# Divers
+MUJOCO_LOG.TXT
+.env*
+.claude/settings.local.json
