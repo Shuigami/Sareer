@@ -16,7 +16,7 @@ from gait import MODEL_PATH, start, wing_targets
 
 DOCS = Path(__file__).parents[1] / "docs"
 FREQUENCIES = range(4, 15)  # Hz
-AMPLITUDES = range(30, 71, 10)  # deg
+AMPLITUDES = range(15, 36, 5)  # deg
 ANGLES = range(20, 71, 10)  # deg
 SETTLE_CYCLES = 5
 MEASURE_CYCLES = 10
@@ -32,7 +32,7 @@ def measure(model: mujoco.MjModel, frequency: float, amplitude_deg: float, angle
     settle = round(SETTLE_CYCLES / frequency / dt)
     steps = round(MEASURE_CYCLES / frequency / dt)
     fluid, support = np.zeros((steps, 3)), np.zeros(steps)
-    torque, power = np.zeros((steps, 8)), np.zeros(steps)
+    torque, power = np.zeros((steps, model.nu)), np.zeros(steps)
     wings = np.zeros((steps, 2))
     drift = 0.0
     for i in range(settle + steps):
@@ -138,9 +138,9 @@ def main() -> None:
           f"{max(abs(r['lift_n'] - r['lift_from_support_n']) for r in rows):.2e} N ; "
           f"dérive max du corps : {max(r['body_drift_m'] for r in rows):.1e} m")
 
-    print("\nMême battement ±60°, 40°, corps fixé puis libre (recul et tangage, altitude maintenue) :")
-    for f in range(10, 15):
-        held, free = (measure(model, f, 60, 40, free=x)["lift_over_weight"] for x in (False, True))
+    print("\nMême battement ±35°, 40°, corps fixé puis libre (recul et tangage, altitude maintenue) :")
+    for f in range(8, 13):
+        held, free = (measure(model, f, 35, 40, free=x)["lift_over_weight"] for x in (False, True))
         print(f"  {f} Hz : {held:.2f} -> {free:.2f}")
 
     best = max(rows, key=lambda r: r["lift_n"])

@@ -16,13 +16,13 @@ Règle du projet : aucun de ces paramètres n'est ajusté en silence pour que ç
 | Paramètre | Valeur | Justification |
 |---|---|---|
 | Masse totale | 0,300 kg (poids 2,943 N) | Échelle d'un pigeon : 301 à 314 g pour les oiseaux mesurés par [Dial et Biewener](https://cob.silverchair.com/jeb/article-pdf/3381492/jexbio_176_1_31.pdf). |
-| Envergure | 0,70 m | 2 × (0,05 m de demi-largeur d'épaule + 0,30 m d'aile). Choix de conception, ordre de grandeur d'un pigeon. |
-| Aile | ellipsoïde 0,30 × 0,10 × 0,002 m | Choix de conception. Surface 0,0236 m² par aile, 0,094 m² au total. |
-| Masse d'une aile | 0,008 kg | Choix de conception : 340 g/m², densité 255 kg/m³, de l'ordre du balsa ou d'une structure carbone et film. |
-| Corps | ellipsoïde 0,52 × 0,048 × 0,048 m, 0,268 kg | Le reste de la masse, réparti uniformément. Long comme celui d'une libellule, pour écarter les paires d'ailes (voir « Secousses du corps »). |
-| Épaules | x = ±0,24 m, y = ±0,05 m, z = 0,04 m | Écart minimal retenu pour que les ailes avant et arrière ne se croisent pas jusqu'à ±70°. |
+| Envergure | 1,00 m | 2 × (0,05 m de demi-largeur d'épaule + 0,45 m d'aile). Choix de conception : ailes longues et fines comme dans le film. C'est plus qu'un pigeon ; la masse reste la même. |
+| Ailes | 8 ellipsoïdes de 0,45 × 0,06 × 0,002 m | Choix de conception, d'après le film. Surface 0,0212 m² par aile, 0,170 m² au total. |
+| Masse d'une aile | 0,0072 kg | Choix de conception : 340 g/m², densité 255 kg/m³, de l'ordre du balsa ou d'une structure carbone et film. |
+| Corps | ellipsoïde 0,40 × 0,07 × 0,07 m, 0,2424 kg | Le reste de la masse, réparti uniformément. |
+| Épaules | x = ±0,10 m (z = 0,065 m) et ±0,05 m (z = 0), y = ±0,05 m | Moyeux rapprochés, comme dans le film. L'étagement en hauteur sépare les ailes voisines. |
 | Axe de rotation de l'aile | mi-corde | Simplification : le centre de l'aile, où MuJoCo applique la force, ne bouge pas quand l'aile pivote. |
-| Collisions | désactivées | Le jeu entre ailes est testé pour le battement nominal : 96 mm entre avant et arrière à ±60°, 22 mm à ±70°. Les butées de battement (50° vers l'autre paire, 90° vers l'extérieur) limitent le risque, mais ne garantissent rien si les ailes sont commandées séparément. |
+| Collisions | désactivées | Le jeu entre ailes est testé pour le battement nominal : 29 mm au minimum à ±35°. Les butées gardent chaque groupe dans sa moitié (avant ou arrière). Des ailes voisines commandées séparément pourraient encore se toucher. |
 
 ## Coefficients aérodynamiques
 
@@ -32,9 +32,9 @@ angulaire, portance de Kutta, Magnus). Elles ne sont **pas calibrées** pour cet
 Ce que le [modèle ellipsoïde](https://mujoco.readthedocs.io/en/4.2.0/computation/fluid.html) ne représente pas :
 
 - **Aucun sillage ni vitesse induite.** L'air est immobile à chaque instant. La théorie du disque actuateur donne ici
-  un souffle vers le bas d'environ 2 m/s, pour une aile à environ 12 m/s au plus en son centre. L'angle d'attaque réel serait donc
+  un souffle vers le bas d'environ 2 m/s, pour une aile à environ 9 m/s au plus en son centre. L'angle d'attaque réel serait donc
   plus faible : **le modèle est optimiste** sur ce point.
-- **Aucune interaction** entre ailes avant et arrière.
+- **Aucune interaction** entre ailes voisines. Avec 8 ailes serrées, c'est un point optimiste de plus.
 - **Aucun tourbillon de bord d'attaque**, qui augmente la portance des vraies ailes battantes : pessimiste.
 - **Force calculée à la vitesse du centre de l'aile**, pas intégrée le long de l'envergure : sous-estime la moyenne
   de v² (d'environ 17 % autour de l'articulation, corps fixe).
@@ -45,26 +45,31 @@ Ces effets ne se compensent pas forcément. La marge réelle n'est pas connue à
 
 ## Battement
 
-Battement de type vol stationnaire, plan horizontal. Pour la paire avant :
+Battement de type vol stationnaire, plan horizontal. Pour le groupe avant (ailes 1 et 2) :
 
-- battement : `φ(t) = 20° + Φ sin(2πft)`, positif vers l'avant ;
+- battement : `φ(t) = C + Φ sin(2πft)`, positif vers l'avant, avec `C = 50°` (aile 1) ou `33°` (aile 2) ;
 - rotation : `θ(t) = 90° − (90° − α) · tanh(k cos(2πft)) / tanh(k)`.
 
-La paire arrière est le miroir de la paire avant : `−φ(t)` et `180° − θ(t)`. Le centre à 20° écarte les deux paires.
+Le groupe arrière est le miroir du groupe avant : `−φ(t)` et `180° − θ(t)`. Les centres `C` déploient les ailes en
+éventail et gardent chaque groupe dans sa moitié.
 
 `α` est l'angle entre la corde et l'horizontale à mi-course. L'aile se retourne à chaque demi-battement : à angle fixe,
 un battement symétrique ne donne aucune portance moyenne (testé avec α = 90°).
 
-`k = 2` est un choix a priori, sans mesure derrière. La portance y est peu sensible (portance / poids à 12 Hz, ±60°, 40°, mesurée avec le
-premier réglage d'asservissement et les ailes en phase) : 1,32 pour k = 0,5 et 1,38 pour k = 5.
+`k = 2` est un choix a priori, sans mesure derrière. La portance y est peu sensible (portance / poids à 12 Hz, ±60°, 40°, mesurée sur
+la première version à 4 ailes) : 1,32 pour k = 0,5 et 1,38 pour k = 5.
 
 Plage de fréquences testée : 4 à 14 Hz, autour des 8,6 Hz mesurés chez le pigeon (même source que la masse).
 
 ## Actionneurs
 
-Asservissements de position idéaux, **sans limite de couple ni élasticité**. Gains calculés pour une bande passante de
-150 Hz (dix fois le battement le plus rapide) et un amortissement critique : `kp = I ω²`, `kv = 2 I ω`, avec
-`I = 2,2·10⁻⁴ kg·m²` en battement et `4·10⁻⁶ kg·m²` en rotation. Le battement réel suit la consigne à 0,5 % près.
+Asservissements de position idéaux, **sans limite de couple ni élasticité**. Amortissement critique (`kv = 2 √(kp I)`).
+
+- Battement : `I = 4,4·10⁻⁴ kg·m²`, bande passante de 150 Hz (dix fois le battement le plus rapide), donc `kp = I ω²`.
+  L'amplitude réelle suit la consigne à 0,5 % près.
+- Rotation : l'inertie est minuscule (`1,3·10⁻⁶ kg·m²`), c'est l'effort de l'air qui dimensionne. `kp = 6 N·m/rad` garde
+  l'écart à la consigne autour de 10°. La portance y est un peu sensible : lors des essais, ±3 % environ pour un `kp`
+  doublé ou divisé par deux.
 
 ## Mesure de la portance
 
@@ -82,52 +87,44 @@ Tableau complet : [lift_sweep.csv](lift_sweep.csv). Graphique :
 
 ![Portance moyenne sur poids selon la fréquence, l'amplitude et l'angle](lift_sweep.png)
 
-- **Corps fixé : oui, la portance dépasse le poids** pour 56 réglages sur 330. Le meilleur angle de la grille est toujours 40°.
-- Réglage retenu (`models/gait.json`) : 12 Hz, ±60°, 40°, soit **1,38 fois le poids**.
-- **Corps libre : même portance**, car les paires en miroir annulent les secousses.
+- **La portance dépasse le poids** pour 53 réglages sur 330. Le meilleur angle de la grille est toujours 40°.
+- Réglage retenu (`models/gait.json`) : 10 Hz, ±35°, 40°, soit **1,27 fois le poids**, corps fixé comme corps libre.
 
-| Fréquence (±60°, 40°) | Corps fixé | Corps libre, altitude maintenue |
+| Fréquence (±35°, 40°) | Corps fixé | Corps libre, altitude maintenue |
 |---|---|---|
-| 10 Hz | 0,95 | 0,95 |
-| 11 Hz | 1,15 | 1,15 |
-| **12 Hz** | **1,38** | **1,38** |
-| 13 Hz | 1,62 | 1,62 |
-| 14 Hz | 1,88 | 1,88 |
+| 8 Hz | 0,81 | 0,81 |
+| 9 Hz | 1,03 | 1,03 |
+| **10 Hz** | **1,27** | **1,27** |
+| 11 Hz | 1,53 | 1,53 |
+| 12 Hz | 1,82 | 1,82 |
 
-- **Puissance irréaliste pour un oiseau** : 140 W mécaniques positifs à 12 Hz, soit 470 W par kg d'engin, et 1,3 N·m de
-  couple par aile. Le disque actuateur donne environ 6 W au minimum pour cette masse et cette surface balayée.
+- **Puissance irréaliste pour un oiseau** : 160 W mécaniques positifs à 10 Hz, soit 530 W par kg d'engin, et 1,1 N·m de
+  couple par aile. Le disque actuateur donne quelques watts au minimum pour cette masse et cette surface balayée.
+- **Stable sans pilote dans ce modèle.** Lâché avec une rotation de 1 rad/s sur chaque axe, l'engin s'incline de 1° au
+  plus (relevé chaque seconde), puis se redresse, sur 10 s simulées. Il monte, car la portance dépasse le poids :
+  l'altitude, elle, n'est pas contrôlée. Mesure ponctuelle, non versionnée.
 
-## Secousses du corps
+## Secousses du corps et évolution de la géométrie
 
-La première version battait des quatre ailes en phase, épaules à ±0,08 m. Corps libre, le recul des ailes secouait le
-corps et la portance s'effondrait. Options comparées à 12 Hz, ±60°, 40°, altitude maintenue :
-
-| Option | Portance / poids, corps libre | Vitesse horizontale crête à crête | Tangage crête à crête | Jeu entre ailes |
+| Version | Réglage | Portance / poids, corps libre | Puissance positive | Sans pilote |
 |---|---|---|---|---|
-| En phase (première version) | 1,04 | 2,4 m/s | 17° | 74 mm |
-| Quart de cycle, même plan | 1,21 | 1,4 m/s | 13° | **se croisent** |
-| Opposition, même plan | 1,38 | 0 | 0° | **se croisent** (82 mm) |
-| En phase, paires décalées de 0,10 m en hauteur | 1,18 | 2,6 m/s | 3° | 48 mm |
-| Opposition, paires décalées de 0,10 m en hauteur | 1,19 | 0,1 m/s | 19° | 8 mm |
-| **Opposition, même plan, épaules à ±0,24 m, centre à 20°** | **1,38** | **0** | **0°** | **96 mm** |
+| 4 ailes en phase | 12 Hz, ±60° | 1,03 (1,38 corps fixé) | 140 W | secoué : ±1,2 m/s, 17° de tangage |
+| 4 ailes, groupes en miroir | 12 Hz, ±60° | 1,38 | 140 W | roulis croissant, 24° à 4,5 s |
+| **8 ailes, proportions du film** | 10 Hz, ±35° | **1,27** | 160 W | **stable** |
 
-L'opposition de phase annule les forces horizontales, à condition que les deux paires soient dans le même plan : sinon
-elles forment un couple qui fait tanguer le corps. Il faut alors de la place pour que les ailes ne se croisent pas.
-Seule l'option retenue est dans le code ; les autres viennent d'une exploration ponctuelle non versionnée.
-
-**Stabilité sans pilote.** L'annulation est exacte par symétrie, donc fragile. Avec une rotation initiale de
-0,1 rad/s, tangage et lacet restent sages pendant 5 s, mais le roulis oscille de plus en plus : environ 1° à 2 s et
-jusqu'à 24° à 4,5 s. Un contrôleur est nécessaire.
+Des ailes en phase font reculer le corps à chaque battement et la portance chute. Avec deux groupes en miroir, les
+forces horizontales s'annulent, à condition que les deux groupes aient les mêmes hauteurs : sinon elles forment un
+couple qui fait tanguer le corps.
 
 ## Tolérance du test Python / WASM
 
-Mêmes commandes, 2 000 pas (1 s, 12 battements), corps fixé puis libre (avec une petite rotation initiale), échantillonnés tous les 20 pas.
+Mêmes commandes, 2 000 pas (1 s, 10 battements), corps fixé puis libre (avec une petite rotation initiale), échantillonnés tous les 20 pas.
 
 | Grandeur | Écart mesuré | Tolérance |
 |---|---|---|
 | `qpos` (m, rad) | 2·10⁻¹⁵ | 10⁻¹⁰ |
-| `qvel` (m/s, rad/s) | 3·10⁻¹³ | 10⁻⁸ |
-| Portance (N) | 4·10⁻¹⁴ | 10⁻⁸ |
+| `qvel` (m/s, rad/s) | 4·10⁻¹³ | 10⁻⁸ |
+| Portance (N) | 6·10⁻¹⁴ | 10⁻⁸ |
 
 L'écart mesuré est celui de l'arrondi en double précision : compilateur et fonctions mathématiques diffèrent. La
 tolérance laisse au moins quatre ordres de grandeur pour un autre processeur ou navigateur, et reste très en dessous de tout effet
