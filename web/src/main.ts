@@ -35,17 +35,26 @@ async function main() {
   controls.maxDistance = 4;
   controls.maxPolarAngle = Math.PI * 0.6;
 
-  const skyLight = new THREE.HemisphereLight(0xfff1dc, SAND, 2.2);
-  skyLight.position.set(0, 0, 1); // par défaut, Three.js place le ciel vers +y
-  scene.add(skyLight);
-  const sun = new THREE.DirectionalLight(0xfff0d8, 3);
+  // Ciel, horizon et sable en dégradé : éclairage ambiant et reflets du vitrage.
+  const dome = new THREE.SphereGeometry(10, 32, 32);
+  const [zenith, horizon, sand] = [new THREE.Color(0xa9bccb), new THREE.Color(0xfff0d6), new THREE.Color(SAND).multiplyScalar(0.7)];
+  const heights = dome.getAttribute('position');
+  dome.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: heights.count }, (_, i) => {
+    const z = heights.getZ(i) / 10;
+    return (z > 0 ? horizon.clone().lerp(zenith, Math.sqrt(z)) : sand).toArray();
+  }).flat(), 3));
+  const skyScene = new THREE.Scene().add(new THREE.Mesh(dome, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  const environment = new THREE.PMREMGenerator(renderer);
+  scene.environment = environment.fromScene(skyScene, 0.01).texture;
+  environment.dispose();
+  const sun = new THREE.DirectionalLight(0xffecd0, 2.6);
   sun.position.set(0.8, 1.4, 2);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.normalBias = 0.004;
+  sun.shadow.normalBias = 0.002;
   Object.assign(sun.shadow.camera, { left: -0.9, right: 0.9, top: 0.9, bottom: -0.9, far: 5 });
   scene.add(sun);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: SAND, roughness: 1 }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: SAND, roughness: 1, envMapIntensity: 0.45 }));
   ground.position.z = -0.4;
   ground.receiveShadow = true;
   scene.add(ground);
