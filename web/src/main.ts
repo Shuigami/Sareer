@@ -17,11 +17,7 @@ async function main() {
   const dt: number = model.opt.timestep;
   const weight = -model.opt.gravity[2] * model.body_mass.reduce((sum: number, m: number) => sum + m, 0);
 
-  const applyTargets = (target: Float64Array, offset: number) => {
-    const wing = wingTargets(data.time, gait);
-    for (let i = 0; i < 4; i++) target.set(wing, offset + 2 * i);
-  };
-  applyTargets(data.qpos, 7);
+  data.qpos.set(wingTargets(0, gait), 7);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.shadowMap.enabled = true;
@@ -81,7 +77,7 @@ async function main() {
   const cycleSteps = Math.round(1 / (gait.frequency * dt));
   const lifts: number[] = [];
   const step = () => {
-    applyTargets(data.ctrl, 0);
+    data.ctrl.set(wingTargets(data.time, gait));
     mujoco.mj_step(model, data);
     lifts.push(data.qfrc_fluid[2]);
     if (lifts.length > cycleSteps) lifts.shift();

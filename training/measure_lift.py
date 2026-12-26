@@ -36,7 +36,7 @@ def measure(model: mujoco.MjModel, frequency: float, amplitude_deg: float, angle
     wings = np.zeros((steps, 2))
     drift = 0.0
     for i in range(settle + steps):
-        data.ctrl[:] = wing_targets(data.time, *gait) * 4
+        data.ctrl[:] = wing_targets(data.time, *gait)
         if free:
             data.qvel[2] = 0
         mujoco.mj_step(model, data)

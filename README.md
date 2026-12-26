@@ -8,8 +8,8 @@ ou modèle 3D tiré des films.
 
 ## État
 
-Banc d'essai : modèle MuJoCo, battement codé à la main, corps fixé. À 12 Hz et ±60°, la portance moyenne vaut 1,38 fois
-le poids corps fixé, mais seulement 1,03 fois corps libre. Détails et limites : [docs/physics.md](docs/physics.md).
+Banc d'essai : modèle MuJoCo et battement codé à la main. À 12 Hz et ±60°, la portance moyenne vaut 1,38 fois le poids,
+corps fixé comme libre. Sans pilote, l'engin finit par osciller en roulis. Détails et limites : [docs/physics.md](docs/physics.md).
 L'apprentissage n'a pas commencé.
 
 ## Lancer

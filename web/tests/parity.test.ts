@@ -24,11 +24,11 @@ test('le battement TypeScript est celui de Python', () => {
 test.each(['fixed', 'free'])('trajectoire WASM = trajectoire Python (%s)', (name) => {
   const data = new mujoco.MjData(model);
   data.eq_active[0] = name === 'fixed' ? 1 : 0;
-  const spread = (wing: number[]) => [...wing, ...wing, ...wing, ...wing];
-  data.qpos.set(spread(reference.targets[0]), 7);
+  data.qpos.set(reference.targets[0], 7);
+  if (name === 'free') data.qvel.set(reference.push, 3);
   let [qpos, qvel, lift] = [0, 0, 0];
   reference.targets.forEach((target: number[], i: number) => {
-    data.ctrl.set(spread(target));
+    data.ctrl.set(target);
     mujoco.mj_step(model, data);
     if ((i + 1) % reference.sample_every) return;
     const sample = reference[name][(i + 1) / reference.sample_every - 1];

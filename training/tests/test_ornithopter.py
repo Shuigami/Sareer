@@ -1,10 +1,11 @@
 import json
+import math
 
 import mujoco
 import numpy as np
 import pytest
 
-from gait import MODEL_PATH
+from gait import MODEL_PATH, start, wing_targets
 from make_reference import REFERENCE_PATH, compute
 from measure_lift import measure
 
@@ -29,6 +30,27 @@ def test_vertical_wing_has_no_mean_lift(model):
 def test_no_air_no_lift(model):
     model.opt.density = model.opt.viscosity = 0
     assert measure(model, 12, 60, 40)["lift_n"] == 0
+
+
+def test_free_body_keeps_the_lift(model):
+    # Paires d'ailes en miroir : le corps ne recule ni ne bascule, la portance ne baisse pas.
+    held, free = (measure(model, 12, 60, 40, free=x)["lift_over_weight"] for x in (False, True))
+    assert free == pytest.approx(held, rel=0.01)
+
+
+@pytest.mark.parametrize("amplitude", [60, 70])
+def test_wings_never_touch(model, amplitude):
+    gait = 12, math.radians(amplitude), math.radians(40)
+    data = start(model, *gait)
+    names = "front_left", "front_right", "rear_left", "rear_right"
+    front_left, front_right, rear_left, rear_right = (model.geom(n).id for n in names)
+    pairs = (front_left, rear_left), (front_left, front_right), (rear_left, rear_right)
+    gap = math.inf
+    for _ in range(round(2 / 12 / model.opt.timestep)):
+        data.ctrl[:] = wing_targets(data.time, *gait)
+        mujoco.mj_step(model, data)
+        gap = min(gap, *(mujoco.mj_geomDistance(model, data, a, b, 1, np.zeros(6)) for a, b in pairs))
+    assert gap > 0.01
 
 
 def test_reference_is_up_to_date():
