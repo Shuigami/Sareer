@@ -6,7 +6,7 @@ Labo web inspiré de Dune, pour un portfolio. Trois expériences, dans l'ordre :
 ## Architecture
 
 - `models/` : MJCF, source unique pour Python et web. `gait.json` : battement par défaut.
-  `reference_trajectory.json`, `hover_policy.onnx`, `reference_policy.json` : générés, ne pas éditer.
+  `reference_trajectory.json`, `hover_policy.onnx`, `reference_policy.json`, `stages/` : générés, ne pas éditer.
 - `training/` : Python 3.12 (uv), MuJoCo. Gymnasium, Stable-Baselines3 (PPO), export ONNX.
 - `web/` : Vite, TypeScript, Three.js, `@mujoco/mujoco` (WASM officiel), onnxruntime-web.
 - `web/src/craft.ts` : habillage 3D de l'ornithoptère, purement visuel. La physique ne connaît que les ellipsoïdes.
@@ -44,6 +44,7 @@ Dans `training/` :
 - `uv run exam.py [politique.zip]` : les deux examens de vol, contrôleur classique par défaut, moins d'une minute
 - `uv run train.py <graine>` : entraîne une politique avec `ppo.json`, environ 14 min, résultat dans `runs/`
 - `uv run export_onnx.py runs/seed2/policy.zip` : exporte la politique et sa référence, puis `pnpm test`
+- `uv run export_stages.py runs/seed2` : exporte les étapes de l'apprentissage montrées sur la page, avec leurs résultats
 - `uv run make_reference.py` : à relancer après tout changement de `models/` ou du battement, puis `pnpm test`
 
 Dans `web/` : `pnpm dev`, `pnpm test`, `pnpm build`.

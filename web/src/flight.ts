@@ -113,9 +113,9 @@ export class Flight {
     const tilt = Math.acos(Math.min(1, Math.max(-1, xmat[17])));
     const heading = Math.abs(Math.atan2(xmat[12], xmat[9]));
     // Écrit à l'envers pour qu'un NaN compte comme un échec.
-    this.lost = !(distance < LOST_DISTANCE && tilt < LOST_TILT);
+    this.lost ||= !(distance < LOST_DISTANCE && tilt < LOST_TILT);
     const steady = distance <= LIMITS.MAX_DISTANCE && Math.hypot(qvel[0], qvel[1], qvel[2]) <= LIMITS.MAX_SPEED
       && tilt <= LIMITS.MAX_TILT && heading <= LIMITS.MAX_HEADING;
-    if (!steady) this.lastMiss = time;
+    if (!steady || this.lost) this.lastMiss = time;
   }
 }

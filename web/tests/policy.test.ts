@@ -56,3 +56,19 @@ test('face au vent, l\'engin penche du côté d\'où il vient', async () => {
     flight.data.delete();
   }
 }, 60_000);
+
+test('les étapes de l\'apprentissage volent de mieux en mieux', async () => {
+  const mujoco = await loadMujoco();
+  const model = mujoco.MjModel.from_xml_string(readFileSync(new URL('ornithopter.xml', models), 'utf8'));
+  const { stages } = JSON.parse(readFileSync(new URL('stages/stages.json', models), 'utf8'));
+  const lost: boolean[] = [];
+  for (const { steps } of stages.slice(0, -1)) { // la dernière est hover_policy.onnx, testée plus haut
+    const policy = await loadPolicy(readFileSync(new URL(`stages/${steps}.onnx`, models)), undefined);
+    const flight = new Flight(mujoco, model, policy, reference.flight.start);
+    for (let i = 0; i < 24_000 && !flight.lost; i++) await flight.step(); // 6 s
+    lost.push(flight.lost);
+    flight.data.delete();
+  }
+  expect(lost[0]).toBe(true);
+  expect(lost.at(-1)).toBe(false);
+}, 60_000);

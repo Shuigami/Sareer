@@ -25,7 +25,10 @@
         gap: 1rem 2.5rem; padding: 7rem clamp(1rem, 3vw, 2.5rem) 1rem; pointer-events: none;
         background: linear-gradient(transparent, #ecd3a8cc 75%) bottom / 100% min(100%, 22rem) no-repeat; }
       #panel p { margin: 0; }
-      .hold { width: min(100%, 23rem); }
+      .hold { grid-column: 1; grid-row: 1 / 3; width: min(100%, 23rem); }
+      .training { display: flex; flex-wrap: wrap; justify-content: space-between; margin-top: 1rem; }
+      .training input { width: 100%; height: 2rem; margin: 0; accent-color: var(--ink); pointer-events: auto; cursor: pointer; }
+      .training .hint { min-height: 3em; }
       #held { display: block; font-size: clamp(3.25rem, 8vw, 6.5rem); font-weight: 480; font-stretch: 125%; line-height: 0.95; letter-spacing: -0.045em; }
       strong { font-weight: 560; font-variant-numeric: tabular-nums; }
       progress { appearance: none; display: block; width: 100%; height: 3px; margin: 0.9rem 0 0.6rem; border: 0; background: #2a231b40; }
@@ -90,6 +93,8 @@
         .ai li { font-size: 0.875rem; line-height: 1.25; }
         .ai svg { height: 1.1rem; }
         #dial { width: 10rem; }
+        #held { font-size: 3.5rem; }
+        .training { margin-top: 0.25rem; }
       }
       /* Mêmes conditions que `compact` dans main.ts, qui recentre l'engin dans la place restante. */
       @media (max-width: 48rem), (max-height: 30rem) {
@@ -100,6 +105,8 @@
         .wind { flex-direction: column-reverse; gap: 0.25rem; text-align: center; }
         /* Les commandes prennent la place du compteur, à côté de la boussole. */
         .ai { grid-column: 1; justify-self: stretch; width: auto; margin: 0; }
+        .hold { grid-row: auto; }
+        .training { margin-top: 0.25rem; }
         .ai h2, .ai .hint, .ai li strong { display: none; }
         .ai ul { margin-bottom: 0.25rem; }
         .ai li { grid-template-columns: 5.5rem 1fr; align-items: center; font-size: 0.8125rem; }
@@ -145,6 +152,11 @@
         <strong id="held">0,0 s</strong>
         <progress id="goal" value="0" max="10"></progress>
         <p id="status" role="status">Chargement de la simulation…</p>
+        <div class="training">
+          <label for="stage">Entraînement de l'IA</label> <strong id="stage-text"></strong>
+          <input type="range" id="stage" min="0" max="4" value="4" autocomplete="off" disabled />
+          <p class="hint" id="stage-result"></p>
+        </div>
       </div>
       <div class="wind">
         <div>

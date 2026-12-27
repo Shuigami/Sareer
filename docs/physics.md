@@ -336,6 +336,23 @@ arrivaient entre 2,0 et 2,4 s : la politique finissait son rattrapage trop tard.
 à 4 s, pour voir trois fois plus de départs, et le pas d'apprentissage décroît jusqu'à zéro. Le changement a été validé hors
 examen (391 vols sur 400, contre 392 pour le contrôleur classique), puis figé avant l'examen. Critère inchangé.
 
+### Étapes de l'apprentissage
+
+`train.py` garde la politique toutes les 20 480 décisions. La page en montre quatre, plus l'IA finale, exportées par
+`training/export_stages.py`. La graine 2 a été réentraînée pour les obtenir. Chaque étape vole 100 fois 12 s, avec le vent de
+l'examen « vent » mais des départs hors examen :
+
+| Vol simulé | Engins gardés | Durée médiane | Vols réussis selon le critère |
+|---|---|---|---|
+| Aucun | 0 | 1,2 s | 0 |
+| 27 min | 16 | 2,9 s | 1 |
+| 41 min | 55 | 12 s | 3 |
+| 1 h 36 | 100 | 12 s | 58 |
+| 16 h 40 (IA du site) | 100 | 12 s | 97 |
+
+Un engin est compté perdu à 1,5 m, à 60°, ou quand son corps touche le sable de la page, 0,47 m sous le point visé. La physique
+ignore le sable : la page arrête simplement le vol. Les étapes ont été choisies pour que la progression se voie.
+
 ## Tolérance du test Python / WASM
 
 Mêmes commandes, 2 000 pas (0,5 s, 5 battements), corps fixé puis libre (avec une petite rotation initiale), échantillonnés tous les 20 pas.

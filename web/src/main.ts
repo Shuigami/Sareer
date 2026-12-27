@@ -6,25 +6,36 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import modelXml from '../../models/ornithopter.xml?raw';
 import policyUrl from '../../models/hover_policy.onnx?url';
+import trials from '../../models/stages/stages.json';
 import { showCommands } from './commands';
 import { createBody, createWing } from './craft';
 import { createDust, createFog, createGround, createSky, GROUND } from './desert';
 import { Flight, LIMITS, randomStart } from './flight';
-import { loadPolicy } from './policy';
+import { loadPolicy, type Policy } from './policy';
 import { adaptQuality } from './quality';
+
+// L'IA à plusieurs moments de son apprentissage, dans l'ordre de stages.json. La dernière est celle du site.
+const stageUrls = import.meta.glob<string>('../../models/stages/*.onnx', { query: '?url', import: 'default', eager: true });
+const STAGES = trials.stages.map((stage) => ({ ...stage, url: stageUrls[`../../models/stages/${stage.steps}.onnx`] ?? policyUrl }));
+const CRASH = GROUND + 0.08; // m, hauteur du corps quand il touche le sable, que la physique ne connaît pas
+const FAR = 2; // m, au-delà un engin perdu n'est plus suivi
 
 const WING_CHORD = 0.06; // m, corde maximale du contour, voir docs/physics.md
 
 async function main() {
-  const [mujoco, policy] = await Promise.all([
+  const [mujoco, files] = await Promise.all([
     loadMujoco({ locateFile: () => wasmUrl }),
-    fetch(policyUrl).then(async (response) => {
+    Promise.all(STAGES.map(async ({ url }) => {
+      const response = await fetch(url);
       if (!response.ok) throw new Error(`pilote introuvable (${response.status})`);
-      return loadPolicy(new Uint8Array(await response.arrayBuffer()), { wasm: ortWasmUrl });
-    }),
+      return new Uint8Array(await response.arrayBuffer());
+    })),
   ]);
+  const policies: Policy[] = [];
+  for (const file of files) policies.push(await loadPolicy(file, { wasm: ortWasmUrl }));
   const model = mujoco.MjModel.from_xml_string(modelXml);
-  let flight = new Flight(mujoco, model, policy, randomStart());
+  let start = randomStart();
+  let flight = new Flight(mujoco, model, policies.at(-1)!, start);
   const dt: number = model.opt.timestep;
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -118,8 +129,31 @@ async function main() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) speed.value = '0';
   const restart = document.querySelector<HTMLButtonElement>('#restart')!;
   let restartAsked = false;
-  restart.addEventListener('click', () => (restartAsked = true));
+  restart.addEventListener('click', () => {
+    start = randomStart();
+    restartAsked = true;
+  });
   restart.disabled = false;
+
+  // Changer d'étape rejoue le même départ avec le même vent : seule l'IA change.
+  const stage = document.querySelector<HTMLInputElement>('#stage')!;
+  const [stageText, stageResult] = ['#stage-text', '#stage-result'].map((id) => document.querySelector(id)!);
+  stage.max = stage.value = String(STAGES.length - 1);
+  const showStage = () => {
+    const { steps, kept, median, passed } = STAGES[Number(stage.value)];
+    const minutes = Math.round(steps / 3000); // 50 décisions par seconde de vol
+    stageText.textContent = minutes === 0 ? 'aucun' : minutes < 60 ? `${minutes} min de vol` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} de vol`;
+    stageResult.textContent = kept === 0
+      ? `En ${trials.flights} essais, elle perd toujours l'engin, en ${median.toLocaleString('fr-FR')} s en général.`
+      : `En ${trials.flights} essais de 12 s, elle garde l'engin ${kept} fois et tient sa place ${passed} fois.`;
+    stage.setAttribute('aria-valuetext', stageText.textContent);
+  };
+  stage.addEventListener('input', () => {
+    showStage();
+    restartAsked = true;
+  });
+  stage.disabled = false;
+  showStage();
 
   // Vent réglable en plein vol : MuJoCo le relit à chaque pas. 0° : de face ; vers la droite du curseur : de la droite.
   const [windSpeed, windFrom] = ['#wind-speed', '#wind-from'].map((id) => document.querySelector<HTMLInputElement>(id)!);
@@ -212,13 +246,29 @@ async function main() {
   const setText = (element: Element, text: string) => {
     if (element.textContent !== text) element.textContent = text;
   };
+  // Un engin perdu continue jusqu'au sable. Écrit pour qu'un NaN arrête aussi le vol.
+  const flying = () => {
+    const [x, y, z] = flight.data.qpos;
+    return z > CRASH && Math.hypot(x, y, z) < FAR;
+  };
+  // La caméra et le soleil suivent un engin qui sort des limites, sinon il tombe derrière les réglages.
+  const followed = new THREE.Vector3();
+  const follow = () => {
+    const [x, y, z] = flight.data.qpos;
+    const move = new THREE.Vector3(x, y, z);
+    if (!Number.isFinite(move.length())) return;
+    move.setLength(Math.max(0, move.length() - LIMITS.MAX_DISTANCE)).sub(followed);
+    followed.add(move);
+    for (const position of [camera.position, controls.target, sun.position, sun.target.position]) position.add(move);
+  };
   const drawHud = () => {
     const { time } = flight.data;
     // Comme à l'examen, les premières secondes servent à rattraper le départ et ne comptent pas.
-    const held = Math.max(0, time - Math.max(flight.lastMiss, LIMITS.RECOVERY));
+    const over = flight.lost || !flying();
+    const held = over ? 0 : Math.max(0, time - Math.max(flight.lastMiss, LIMITS.RECOVERY));
     setText(heldText, seconds(held));
     goal.value = held;
-    setText(status, flight.lost ? 'Engin perdu. Recommence pour lancer un autre vol.'
+    setText(status, over ? (flight.data.qpos[2] <= CRASH ? 'Engin tombé dans le sable.' : flying() ? 'Engin perdu.' : 'Engin perdu, emporté trop loin.')
       : held >= LIMITS.HOLD ? 'Objectif atteint, l\'IA tient toujours.'
         : Number(windSpeed.value) > LIMITS.MAX_SIDE_WIND ? 'Vent plus fort qu\'à l\'entraînement.'
           : time < LIMITS.RECOVERY ? 'L\'IA rattrape son départ.' : `Objectif : ${LIMITS.HOLD} s sans dériver.`);
@@ -231,7 +281,7 @@ async function main() {
     if (restartAsked) {
       restartAsked = false;
       flight.data.delete();
-      flight = new Flight(mujoco, model, policy, randomStart());
+      flight = new Flight(mujoco, model, policies[Number(stage.value)], start);
       pending = 0;
       commands.clearMarks();
       if (windChosen) applyWind();
@@ -241,10 +291,11 @@ async function main() {
     const elapsed = (Math.min(Math.max(now - last, 0), 100) / 1000) * Number(speed.value);
     pending += elapsed;
     last = now;
-    for (; pending >= dt; pending -= dt) if (!flight.lost) await flight.step();
+    for (; pending >= dt; pending -= dt) if (flying()) await flight.step();
     dust.update(model.opt.wind, elapsed);
     drawModel();
     drawHud();
+    follow();
     commands.draw(flight);
     controls.update();
     renderer.render(scene, camera);
