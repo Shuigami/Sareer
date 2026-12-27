@@ -18,8 +18,8 @@ const LABELS: ((value: number) => string)[] = [
 export const describe = (i: number, action: number) => LABELS[i](LOW[i] + ((action + 1) / 2) * (HIGH[i] - LOW[i]));
 
 const NAMES = ['Fréquence', 'Amplitude', 'Angle des ailes', 'Roulis', 'Tangage', 'Lacet'];
-// Demi-hauteur des courbes, en part de la plage : l'IA n'en utilise qu'un petit bout, sauf pour l'angle.
-const SCALES = [0.6, 0.6, 1.1, 0.4, 0.4, 0.4];
+// Demi-hauteur des courbes, en part de la plage. Les trois dernières restent près du neutre : agrandies, et bornées au cadre.
+const SCALES = [1.1, 1.1, 1.1, 0.4, 0.4, 0.4];
 const LEANS = ['vers l\'avant', 'vers l\'avant droit', 'vers la droite', 'vers l\'arrière droit',
   'vers l\'arrière', 'vers l\'arrière gauche', 'vers la gauche', 'vers l\'avant gauche'];
 
@@ -56,8 +56,9 @@ export function showCommands(list: HTMLElement, lean: HTMLElement) {
       rows.forEach(({ value, change, line }, i) => {
         value.textContent = describe(i, mean(recent.slice(-SHOWN), i));
         const up = i === 5 ? 1 : -1; // vers le haut : plus, à droite ou vers l'avant
+        const edge = 0.93 * SCALES[i];
         let points = '';
-        for (let k = BEAT; k <= recent.length; k++) points += `${RECENT - recent.length + k},${(up * mean(recent.slice(k - BEAT, k), i)).toFixed(3)} `;
+        for (let k = BEAT; k <= recent.length; k++) points += `${RECENT - recent.length + k},${Math.max(-edge, Math.min(edge, up * mean(recent.slice(k - BEAT, k), i))).toFixed(3)} `;
         line.setAttribute('points', points);
         change.setAttribute('d', age < RECENT ? `M${RECENT - age} -1.1V1.1` : '');
       });
