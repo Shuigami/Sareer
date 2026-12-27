@@ -10,6 +10,7 @@ import { createBody, createWing } from './craft';
 import { createDust, createFog, createGround, createSky, GROUND } from './desert';
 import { Flight, LIMITS, randomStart } from './flight';
 import { loadPolicy } from './policy';
+import { adaptQuality } from './quality';
 
 const WING_CHORD = 0.06; // m, corde maximale du contour, voir docs/physics.md
 
@@ -48,7 +49,8 @@ async function main() {
   scene.environment = environment.fromScene(new THREE.Scene().add(createSky()), 0.01).texture;
   environment.dispose();
   const dust = createDust();
-  scene.add(createSky(), createGround(renderer.capabilities.getMaxAnisotropy()), dust.lines);
+  const ground = createGround(renderer.capabilities.getMaxAnisotropy());
+  scene.add(createSky(), ground, dust.lines);
 
   // Soleil bas et de côté : il creuse les rides et étire l'ombre sur le sable.
   const sun = new THREE.DirectionalLight(0xffe2b8, 3.4);
@@ -61,6 +63,15 @@ async function main() {
   sun.shadow.radius = 3;
   Object.assign(sun.shadow.camera, { left: -1, right: 1, top: 1, bottom: -1, far: 6 });
   scene.add(sun, sun.target);
+  const watchQuality = adaptQuality(renderer, () => {
+    document.querySelector('#notice')!.textContent =
+      'Affichage allégé, car ton navigateur peine. Vérifie que l\'accélération graphique y est activée.';
+    ground.material.normalMap!.anisotropy = 1;
+    ground.material.normalMap!.needsUpdate = true;
+    sun.shadow.mapSize.set(512, 512);
+    sun.shadow.map?.dispose();
+    sun.shadow.map = null;
+  });
 
   // Chaque geom physique porte son habillage et, au choix, l'ellipsoïde réellement simulé.
   const sphere = new THREE.SphereGeometry(1, 48, 24);
@@ -140,8 +151,8 @@ async function main() {
   }
   showFlightWind();
 
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   const resize = () => {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(view.clientWidth, view.clientHeight);
     camera.aspect = view.clientWidth / view.clientHeight;
     // Champ de 30°, élargi en portrait pour garder l'envergure visible.
@@ -175,6 +186,7 @@ async function main() {
   let last = performance.now();
   let pending = 0;
   const frame = async (now: number) => {
+    watchQuality(now);
     if (restartAsked) {
       restartAsked = false;
       flight.data.delete();
@@ -183,8 +195,8 @@ async function main() {
       if (windChosen) applyWind();
       else showFlightWind();
     }
-    // Plafond à 50 ms : après un onglet en arrière-plan, on ne rattrape pas le retard.
-    const elapsed = (Math.min(Math.max(now - last, 0), 50) / 1000) * Number(speed.value);
+    // Plafond à 100 ms : après un onglet en arrière-plan, on ne rattrape pas le retard.
+    const elapsed = (Math.min(Math.max(now - last, 0), 100) / 1000) * Number(speed.value);
     pending += elapsed;
     last = now;
     for (; pending >= dt; pending -= dt) if (!flight.lost) await flight.step();

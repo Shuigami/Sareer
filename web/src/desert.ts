@@ -56,7 +56,7 @@ function rippleNormals(anisotropy: number): THREE.DataTexture {
   return texture;
 }
 
-export function createGround(anisotropy: number): THREE.Mesh {
+export function createGround(anisotropy: number): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> {
   // Anneaux de plus en plus espacés : fin près de l'engin, large à l'horizon.
   const [rings, sectors] = [170, 288];
   const positions = [0, 0, GROUND];
