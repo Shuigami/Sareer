@@ -142,6 +142,15 @@ def main() -> None:
         held, free = (measure(model, f, 35, 40, free=x)["lift_over_weight"] for x in (False, True))
         print(f"  {f} Hz : {held:.2f} -> {free:.2f}")
 
+    print("\nSouffle vers le bas, 10 Hz ±35°, portance / poids (voir docs/physics.md) :")
+    for angle in (40, 50):
+        lifts = []
+        for wash in (0, 1, 1.5, 2, 2.5):
+            model.opt.wind[2] = -wash
+            lifts.append(f"{wash} m/s : {measure(model, 10, 35, angle)['lift_over_weight']:.2f}")
+        print(f"  {angle}° : " + ", ".join(lifts))
+    model.opt.wind[2] = 0
+
     best = max(rows, key=lambda r: r["lift_n"])
     gait = best["frequency_hz"], best["amplitude_deg"], best["angle_deg"]
     print(f"\nConvergence en pas de temps au réglage le plus rapide {gait} :")

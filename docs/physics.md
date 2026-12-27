@@ -31,15 +31,67 @@ angulaire, portance de Kutta, Magnus). Elles ne sont **pas calibrées** pour cet
 
 Ce que le [modèle ellipsoïde](https://mujoco.readthedocs.io/en/4.2.0/computation/fluid.html) ne représente pas :
 
-- **Aucun sillage ni vitesse induite.** L'air est immobile à chaque instant. La théorie du disque actuateur donne ici
-  un souffle vers le bas d'environ 2 m/s, pour une aile à environ 9 m/s au plus en son centre. L'angle d'attaque réel serait donc
-  plus faible : **le modèle est optimiste** sur ce point.
+- **Aucun sillage ni vitesse induite.** L'air est immobile à chaque instant. Le souffle vers le bas, estimé
+  à 1,6 m/s, réduit l'angle d'attaque réel : **le modèle est optimiste** sur ce point. Voir « Souffle induit ».
 - **Aucune interaction** entre ailes voisines. Avec 8 ailes serrées, c'est un point optimiste de plus.
 - **Aucun tourbillon de bord d'attaque**, qui augmente la portance des vraies ailes battantes : pessimiste.
 - **Masse ajoutée partielle.** Le code 4.2.0 passe `NULL` pour l'accélération dans `mj_addedMassForces` : le terme en
   accélération n'est pas appliqué.
 
 Ces effets ne se compensent pas forcément. La marge réelle n'est pas connue à mieux que quelques dizaines de pour cent.
+
+## Souffle induit
+
+En vol stationnaire, les ailes battent dans l'air qu'elles poussent vers le bas. MuJoCo l'ignore. On l'estime par la
+théorie du disque actuateur, `v = κ √(T / 2ρA)`, avec `T` la portance et `A = 0,70 m²` l'aire balayée vue de dessus
+(union des secteurs des 8 ailes à ±35°). `κ = 1` est l'idéal ; `κ = 1,2` est notre hypothèse centrale, non sourcée pour
+cette géométrie ; `κ = 1,5` est un cas défavorable. On impose ce souffle avec `opt.wind`, uniforme et constant.
+
+Portance / poids à 10 Hz, ±35°, corps fixé :
+
+| Angle | 0 m/s | 1 m/s | 1,5 m/s | 2 m/s | 2,5 m/s |
+|---|---|---|---|---|---|
+| **40°** (retenu) | 1,56 | 1,31 | 1,14 | 0,94 | 0,72 |
+| 50° | 1,53 | 1,39 | 1,28 | 1,14 | 0,97 |
+
+Point d'équilibre, où le souffle correspond à la portance qu'il laisse, à 40° :
+
+| | κ = 1 | **κ = 1,2** | κ = 1,5 |
+|---|---|---|---|
+| Souffle | 1,4 m/s | **1,6 m/s** | 1,9 m/s |
+| Portance / poids | 1,17 | **1,08** | 0,97 |
+
+**Le souffle seul coûte donc environ 30 % de la portance.**
+
+### Coefficients comparés à des mesures
+
+Coefficients du modèle, mesurés sur une aile en rotation à vitesse constante. L'aile atteint un nombre de Reynolds
+d'environ 35 000 en son milieu.
+
+| Source | Portance, 40° | Traînée, 40° | Souffle inclus dans la mesure |
+|---|---|---|---|
+| Notre modèle | 0,99 | 1,02 | non |
+| [Plaque en courant uniforme](https://arxiv.org/abs/2302.09602), Re 20 000 à 50 000 | 1,19 | 1,02 | non |
+| [Plaque en rotation](https://link.springer.com/article/10.1007/s00348-008-0596-z), à l'échelle d'un pigeon | 1,44 (maximum) | non relevée | oui, le sien |
+| Aile de pigeon en rotation, même source | 1,64 (maximum) | non relevée | oui, le sien |
+
+Nos valeurs par défaut sous-estiment la portance de 17 % au moins. La traînée est juste à 40°, mais pas ailleurs : elle
+vaut environ 1 dès 10°, contre 0,24 mesuré sur la plaque.
+
+En multipliant la portance de Kutta par 1,2 pour retrouver la plaque en courant uniforme, puis en ajoutant le souffle
+(κ = 1,2), on obtient **1,31 fois le poids**, notre meilleure estimation. Elle ignore toujours les échanges détaillés
+entre ailes voisines.
+
+### Décision : ne pas corriger le modèle
+
+- Les deux erreurs sont de sens opposés. Le modèle donne 1,56, la meilleure estimation 1,31 : il reste **optimiste
+  d'environ 20 %**, mais l'engin porte dans les deux cas.
+- Corriger la portance sans le souffle rendrait le modèle plus optimiste encore. Un souffle constant serait faux dès que
+  l'engin monte, descend ou change de battement.
+- Le pilote devra tenir malgré cette incertitude : l'entraînement devra faire varier un vent vertical de 0 à 2 m/s.
+- Un angle de 50° résiste mieux au souffle (1,22 au lieu de 1,08 pour κ = 1,2). Le réglage reste à 40° ; le pilote pourra choisir.
+
+À revoir si le pilote entraîné n'a pas de marge de portance.
 
 ## Ailes en tranches
 

@@ -30,6 +30,12 @@ def test_motors_stay_within_limits(model):
     assert r["mean_positive_power_w"] < 75
 
 
+def test_still_lifts_in_its_own_downwash(model):
+    # 1,6 m/s : souffle estimé en vol stationnaire, voir docs/physics.md.
+    model.opt.wind[2] = -1.6
+    assert 1 < measure(model, 10, 35, 40)["lift_over_weight"] < 1.2
+
+
 def test_spin_drag_uses_the_chord_not_the_span(model):
     # Une aile en un seul bloc donne 0,51 N·m à cette vitesse, voir docs/physics.md.
     data = mujoco.MjData(model)
