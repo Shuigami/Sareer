@@ -64,12 +64,13 @@ async function main() {
   sun.shadow.radius = 3;
   Object.assign(sun.shadow.camera, { left: -1, right: 1, top: 1, bottom: -1, far: 6 });
   scene.add(sun, sun.target);
-  const watchQuality = adaptQuality(renderer, () => {
-    document.querySelector('#notice')!.textContent =
-      'Affichage allégé, car ton navigateur peine. Vérifie que l\'accélération graphique y est activée.';
-    ground.material.normalMap!.anisotropy = 1;
+  const anisotropy = ground.material.normalMap!.anisotropy;
+  const watchQuality = adaptQuality(renderer, (light) => {
+    document.querySelector('#notice')!.textContent = light
+      ? 'Affichage allégé, car ton navigateur peine. Vérifie que l\'accélération graphique y est activée.' : '';
+    ground.material.normalMap!.anisotropy = light ? 1 : anisotropy;
     ground.material.normalMap!.needsUpdate = true;
-    sun.shadow.mapSize.set(512, 512);
+    sun.shadow.mapSize.setScalar(light ? 512 : 2048);
     sun.shadow.map?.dispose();
     sun.shadow.map = null;
   });
