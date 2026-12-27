@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import loadMujoco from '@mujoco/mujoco';
 import { expect, test } from 'vitest';
+import { describeLean } from '../src/commands';
 import { Flight, LIMITS } from '../src/flight';
 import { loadPolicy } from '../src/policy';
 
@@ -40,4 +41,18 @@ test('un vol piloté de 12 s suit celui de Python', async () => {
   expect(flight.lost).toBe(false);
   expect(flight.lastMiss).toBeLessThan(LIMITS.RECOVERY);
   expect(worst).toBeLessThan(1e-6); // tolérance justifiée dans docs/physics.md
+}, 60_000);
+
+test('face au vent, l\'engin penche du côté d\'où il vient', async () => {
+  const mujoco = await loadMujoco();
+  const model = mujoco.MjModel.from_xml_string(readFileSync(new URL('ornithopter.xml', models), 'utf8'));
+  const policy = await loadPolicy(readFileSync(new URL('hover_policy.onnx', models)), undefined);
+  const start = { qpos: [0, 0, 0, 1, 0, 0, 0], qvel: [0, 0, 0, 0, 0, 0] };
+  // L'engin vise +x, sa gauche est +y : un vent vers +y vient de la droite.
+  for (const [wind, side] of [[[0, 1, 0], 'droite'], [[0, -1, 0], 'gauche'], [[-1, 0, 0], 'avant'], [[1, 0, 0], 'arrière']] as const) {
+    const flight = new Flight(mujoco, model, policy, { ...start, wind: [...wind] });
+    for (let i = 0; i < 16_000; i++) await flight.step();
+    expect(describeLean(flight.recent)).toMatch(new RegExp(`^([4-9]|1[0-2])° ${side}$`));
+    flight.data.delete();
+  }
 }, 60_000);

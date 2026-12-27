@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import modelXml from '../../models/ornithopter.xml?raw';
 import policyUrl from '../../models/hover_policy.onnx?url';
+import { showCommands } from './commands';
 import { createBody, createWing } from './craft';
 import { createDust, createFog, createGround, createSky, GROUND } from './desert';
 import { Flight, LIMITS, randomStart } from './flight';
@@ -63,12 +64,13 @@ async function main() {
   sun.shadow.radius = 3;
   Object.assign(sun.shadow.camera, { left: -1, right: 1, top: 1, bottom: -1, far: 6 });
   scene.add(sun, sun.target);
-  const watchQuality = adaptQuality(renderer, () => {
-    document.querySelector('#notice')!.textContent =
-      'Affichage allégé, car ton navigateur peine. Vérifie que l\'accélération graphique y est activée.';
-    ground.material.normalMap!.anisotropy = 1;
+  const anisotropy = ground.material.normalMap!.anisotropy;
+  const watchQuality = adaptQuality(renderer, (light) => {
+    document.querySelector('#notice')!.textContent = light
+      ? 'Affichage allégé, car ton navigateur peine. Vérifie que l\'accélération graphique y est activée.' : '';
+    ground.material.normalMap!.anisotropy = light ? 1 : anisotropy;
     ground.material.normalMap!.needsUpdate = true;
-    sun.shadow.mapSize.set(512, 512);
+    sun.shadow.mapSize.setScalar(light ? 512 : 2048);
     sun.shadow.map?.dispose();
     sun.shadow.map = null;
   });
@@ -149,10 +151,12 @@ async function main() {
     windFrom.value = String(-THREE.MathUtils.radToDeg(Math.atan2(-y, -x)));
     drawWind();
   };
+  const commands = showCommands(document.querySelector('#commands')!, document.querySelector('#lean')!);
   let windChosen = false; // un vent choisi à la main est gardé au vol suivant
   for (const input of [windSpeed, windFrom]) {
     input.addEventListener('input', () => {
       windChosen = true;
+      commands.mark(flight);
       applyWind();
     });
     input.disabled = false;
@@ -177,13 +181,16 @@ async function main() {
   const panel = document.querySelector<HTMLElement>('#panel')!;
   const header = document.querySelector<HTMLElement>('header')!;
   const compact = matchMedia('(max-width: 48rem), (max-height: 30rem)');
+  const ai = document.querySelector<HTMLElement>('.ai')!;
+  document.querySelector<HTMLInputElement>('#show-ai')!.checked = !compact.matches;
   const resize = () => {
     const [width, height] = [view.clientWidth, view.clientHeight];
     renderer.setSize(width, height);
+    // Grand écran : l'engin se décale pour laisser la place aux commandes de l'IA.
     // Petit écran : l'engin est centré dans la place laissée par les instruments, en bas ou à droite, et par le titre.
     const aside = panel.offsetWidth < width;
     const top = compact.matches && !aside ? header.offsetTop + header.offsetHeight : 0;
-    const freeWidth = compact.matches && aside ? width - panel.offsetWidth : width;
+    const freeWidth = !compact.matches ? width - ai.offsetWidth : aside ? width - panel.offsetWidth : width;
     const freeHeight = compact.matches && !aside ? Math.max(120, height - top - panel.offsetHeight) : height;
     camera.aspect = width / height;
     // Champ de 30°, élargi en portrait pour garder l'envergure visible.
@@ -226,6 +233,7 @@ async function main() {
       flight.data.delete();
       flight = new Flight(mujoco, model, policy, randomStart());
       pending = 0;
+      commands.clearMarks();
       if (windChosen) applyWind();
       else showFlightWind();
     }
@@ -237,6 +245,7 @@ async function main() {
     dust.update(model.opt.wind, elapsed);
     drawModel();
     drawHud();
+    commands.draw(flight);
     controls.update();
     renderer.render(scene, camera);
   };
