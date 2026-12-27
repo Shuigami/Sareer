@@ -10,6 +10,7 @@ from pathlib import Path
 
 import torch
 from stable_baselines3 import PPO
+from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.env_util import make_vec_env
 from stable_baselines3.common.logger import configure
 from stable_baselines3.common.vec_env import SubprocVecEnv
@@ -18,6 +19,7 @@ from hover_env import HoverEnv
 
 CONFIG_PATH = Path(__file__).with_name("ppo.json")
 RUNS = Path(__file__).with_name("runs")
+STAGE_EVERY = 5  # mises à jour entre deux étapes gardées, soit 7 minutes de vol simulé
 
 
 class PpoPilot:
@@ -28,6 +30,21 @@ class PpoPilot:
 
     def __call__(self, observation):
         return self.model.predict(observation, deterministic=True)[0]
+
+
+class KeepStages(BaseCallback):
+    """Garde des étapes de l'apprentissage dans stages/<décisions>.zip, dont la politique de départ."""
+
+    def __init__(self, folder: Path):
+        super().__init__()
+        self.folder = folder
+
+    def _on_rollout_start(self) -> None:
+        if self.num_timesteps % (STAGE_EVERY * self.model.n_steps * self.model.n_envs) == 0:
+            self.model.save(self.folder / f"{self.num_timesteps}.zip")
+
+    def _on_step(self) -> bool:
+        return True
 
 
 def train(seed: int, total_steps: int | None = None) -> Path:
@@ -45,7 +62,7 @@ def train(seed: int, total_steps: int | None = None) -> Path:
         policy_kwargs={"net_arch": config["hidden_layers"], "log_std_init": config["initial_log_std"]},
     )
     model.set_logger(configure(str(run), ["csv"]))
-    model.learn(total_steps or config["total_steps"])
+    model.learn(total_steps or config["total_steps"], callback=KeepStages(run / "stages"))
     model.save(run / "policy.zip")
     envs.close()
     return run / "policy.zip"

@@ -14,3 +14,4 @@ def test_short_training_gives_a_usable_and_reproducible_policy(tmp_path, monkeyp
     first, second = (train.PpoPilot(train.train(seed=0, total_steps=128))(observation) for _ in range(2))
     assert env.action_space.contains(first)
     assert (first == second).all()
+    assert not (train.PpoPilot(tmp_path / "seed0/stages/0.zip")(observation) == first).all()

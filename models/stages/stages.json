@@ -1,0 +1,35 @@
+{
+ "flights": 100,
+ "stages": [
+  {
+   "steps": 0,
+   "kept": 0,
+   "median": 1.2,
+   "passed": 0
+  },
+  {
+   "steps": 81920,
+   "kept": 16,
+   "median": 2.9,
+   "passed": 1
+  },
+  {
+   "steps": 122880,
+   "kept": 55,
+   "median": 12.0,
+   "passed": 3
+  },
+  {
+   "steps": 286720,
+   "kept": 100,
+   "median": 12.0,
+   "passed": 58
+  },
+  {
+   "steps": 3000000,
+   "kept": 100,
+   "median": 12.0,
+   "passed": 97
+  }
+ ]
+}
