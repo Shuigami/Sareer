@@ -20,8 +20,7 @@ export const describe = (i: number, action: number) => LABELS[i](LOW[i] + ((acti
 const NAMES = ['Fréquence', 'Amplitude', 'Angle des ailes', 'Roulis', 'Tangage', 'Lacet'];
 // Demi-hauteur des courbes, en part de la plage. Les trois dernières restent près du neutre : agrandies, et bornées au cadre.
 const SCALES = [1.1, 1.1, 1.1, 0.4, 0.4, 0.4];
-const LEANS = ['vers l\'avant', 'vers l\'avant droit', 'vers la droite', 'vers l\'arrière droit',
-  'vers l\'arrière', 'vers l\'arrière gauche', 'vers la gauche', 'vers l\'avant gauche'];
+const LEANS = ['avant', 'avant droite', 'droite', 'arrière droite', 'arrière', 'arrière gauche', 'gauche', 'avant gauche'];
 
 const BEAT = 5; // décisions par battement environ : les commandes tremblent à chaque battement, la courbe en est la moyenne
 const MARK_GAP = 25; // décisions, soit 0,5 s
@@ -34,8 +33,8 @@ export function describeLean(recent: number[][]): string {
   const last = recent.slice(-SHOWN);
   const [forward, right] = [mean(last, 6), mean(last, 7)];
   const degrees = Math.round(Math.asin(Math.min(1, Math.hypot(forward, right))) * DEG);
-  if (degrees < 1) return 'L\'engin est à plat.';
-  return `L'engin penche de ${degrees}° ${LEANS[(Math.round(Math.atan2(right, forward) / (Math.PI / 4)) + 8) % 8]}.`;
+  if (degrees < 1) return 'à plat';
+  return `${degrees}° ${LEANS[(Math.round(Math.atan2(right, forward) / (Math.PI / 4)) + 8) % 8]}`;
 }
 
 export function showCommands(list: HTMLElement, lean: HTMLElement) {

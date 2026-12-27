@@ -49,10 +49,10 @@ test('face au vent, l\'engin penche du côté d\'où il vient', async () => {
   const policy = await loadPolicy(readFileSync(new URL('hover_policy.onnx', models)), undefined);
   const start = { qpos: [0, 0, 0, 1, 0, 0, 0], qvel: [0, 0, 0, 0, 0, 0] };
   // L'engin vise +x, sa gauche est +y : un vent vers +y vient de la droite.
-  for (const [wind, side] of [[[0, 1, 0], 'vers la droite'], [[0, -1, 0], 'vers la gauche'], [[-1, 0, 0], 'vers l\'avant'], [[1, 0, 0], 'vers l\'arrière']] as const) {
+  for (const [wind, side] of [[[0, 1, 0], 'droite'], [[0, -1, 0], 'gauche'], [[-1, 0, 0], 'avant'], [[1, 0, 0], 'arrière']] as const) {
     const flight = new Flight(mujoco, model, policy, { ...start, wind: [...wind] });
     for (let i = 0; i < 16_000; i++) await flight.step();
-    expect(describeLean(flight.recent)).toMatch(new RegExp(`de ([4-9]|1[0-2])° ${side}\\.$`));
+    expect(describeLean(flight.recent)).toMatch(new RegExp(`^([4-9]|1[0-2])° ${side}$`));
     flight.data.delete();
   }
 }, 60_000);
