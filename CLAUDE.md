@@ -14,6 +14,7 @@ Labo web inspiré de Dune, pour un portfolio. Trois expériences, dans l'ordre :
 - `web/comment-ca-marche.html` : page d'explications (`explain.ts`, `wingbeat.ts`, `learning.ts`). Ses chiffres viennent de
   `docs/physics.md` et des entraînements : les mettre à jour si l'un ou l'autre change.
 - `web/src/quality.ts` : baisse la définition quand l'affichage rame (navigateur sans carte graphique).
+- `web/src/commands.ts` : les 6 commandes de l'IA en mots (deux pages) et leurs courbes en direct pendant le vol.
 - `web/src/flight.ts` : vol libre piloté, copie de `hover_env.py` et des limites de `hover.py` (parité testée).
 - `training/hover_env.py` : environnement Gymnasium (observations, commandes, récompense).
 - `training/pid.py` : contrôleur classique de référence. `training/exam.py` : fait passer l'examen à un pilote.

@@ -8,6 +8,7 @@ const SUBSTEPS = 80; // pas de simulation par décision : 20 ms
 // Fréquence (Hz), amplitude (rad), angle (rad), roulis, tangage, lacet. L'action [-1, 1] couvre ces plages.
 export const LOW = [9, 25 * RAD, 35 * RAD, -0.15, -0.15, -0.1];
 export const HIGH = [10.5, 35 * RAD, 55 * RAD, 0.15, 0.15, 0.1];
+export const RECENT = 250; // décisions gardées pour l'affichage, soit 5 s
 const LOST_DISTANCE = 1.5; // m
 const LOST_TILT = 60 * RAD;
 
@@ -42,6 +43,9 @@ export class Flight {
   /** s, instant du dernier écart hors des limites du critère (la puissance n'est jugée qu'en Python). */
   lastMiss = 0;
   lost = false;
+  /** Dernières décisions, pour l'affichage : les 6 actions, puis l'inclinaison vers l'avant et vers la droite (sinus). */
+  readonly recent: number[][] = [];
+  decisions = 0;
   private action = new Float32Array(6);
   private previous = new Float32Array(6);
   private phase = 0;
@@ -62,6 +66,10 @@ export class Flight {
     if (this.substep === 0) {
       this.previous = this.action;
       this.action = Float32Array.from(await this.policy(this.observation()));
+      const { xmat } = this.data;
+      this.recent.push([...this.action, -xmat[15], xmat[16]]);
+      this.decisions++;
+      if (this.recent.length > RECENT) this.recent.shift();
     }
     const [frequency, ...shape] = this.commands(this.substep / SUBSTEPS) as [number, number, number, number, number, number];
     this.data.ctrl.set(pilotedTargets(this.phase, ...shape));
