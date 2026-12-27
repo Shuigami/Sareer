@@ -1,6 +1,6 @@
 // Prépare dist/ pour la production, puis l'envoie si une destination est donnée. Voir docs/deploy.md.
-//   node deploy.mjs                          teste, construit et compresse, sans rien envoyer
-//   node deploy.mjs moi@serveur:/srv/sareer  fait la même chose, puis envoie
+//   node deploy.mjs                               teste, construit et compresse, sans rien envoyer
+//   node deploy.mjs moi@serveur:/srv/sareer/site  fait la même chose, puis envoie
 import { execFileSync, execSync } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { promisify } from 'node:util';

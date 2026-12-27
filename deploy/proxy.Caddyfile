@@ -1,0 +1,5 @@
+
+# Sareer (/srv/sareer): static site
+sareer.shuii.net {
+	reverse_proxy sareer:80
+}

@@ -1,0 +1,15 @@
+# Le Caddy partagé du VPS (/srv/proxy) reçoit sareer.shuii.net et relaie vers l'alias sareer.
+name: sareer
+services:
+  web:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./site:/srv:ro
+    networks:
+      proxy:
+        aliases: [sareer]
+networks:
+  proxy:
+    external: true
