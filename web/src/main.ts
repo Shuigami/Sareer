@@ -1,25 +1,29 @@
 import loadMujoco from '@mujoco/mujoco';
 import wasmUrl from '@mujoco/mujoco/mujoco.wasm?url';
+import ortWasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import modelXml from '../../models/ornithopter.xml?raw';
-import gaitConfig from '../../models/gait.json';
+import policyUrl from '../../models/hover_policy.onnx?url';
 import { createBody, createWing } from './craft';
-import { gaitFromConfig, wingTargets } from './gait';
+import { Flight, LIMITS, randomStart } from './flight';
+import { loadPolicy } from './policy';
 
 const SAND = 0xd9a066;
 const SKY = 0xf0d3a8;
 const WING_CHORD = 0.06; // m, corde maximale du contour, voir docs/physics.md
 
 async function main() {
-  const mujoco = await loadMujoco({ locateFile: () => wasmUrl });
+  const [mujoco, policy] = await Promise.all([
+    loadMujoco({ locateFile: () => wasmUrl }),
+    fetch(policyUrl).then(async (response) => {
+      if (!response.ok) throw new Error(`pilote introuvable (${response.status})`);
+      return loadPolicy(new Uint8Array(await response.arrayBuffer()), { wasm: ortWasmUrl });
+    }),
+  ]);
   const model = mujoco.MjModel.from_xml_string(modelXml);
-  const data = new mujoco.MjData(model);
-  const gait = gaitFromConfig(gaitConfig);
+  let flight = new Flight(mujoco, model, policy, randomStart());
   const dt: number = model.opt.timestep;
-  const weight = -model.opt.gravity[2] * model.body_mass.reduce((sum: number, m: number) => sum + m, 0);
-
-  data.qpos.set(wingTargets(0, gait), 7);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.shadowMap.enabled = true;
@@ -83,7 +87,7 @@ async function main() {
     return node;
   });
   const drawModel = () => {
-    const { geom_xpos: p, geom_xmat: m } = data;
+    const { geom_xpos: p, geom_xmat: m } = flight.data;
     nodes.forEach((node, i) => {
       const [j, k] = [3 * i, 9 * i];
       node.matrix.set(
@@ -99,21 +103,12 @@ async function main() {
   showPhysics.addEventListener('change', updateShapes);
   updateShapes();
 
-  // Portance moyennée sur le dernier cycle complet.
-  const cycleSteps = Math.round(1 / (gait.frequency * dt));
-  const lifts: number[] = [];
-  const step = () => {
-    data.ctrl.set(wingTargets(data.time, gait));
-    mujoco.mj_step(model, data);
-    lifts.push(data.qfrc_fluid[2]);
-    if (lifts.length > cycleSteps) lifts.shift();
-  };
-
   const speed = document.querySelector<HTMLSelectElement>('#speed')!;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) speed.value = '0';
-  const ratio = document.querySelector('#ratio')!;
-  document.querySelector('#settings')!.textContent =
-    `${gaitConfig.frequency_hz} Hz, amplitude ±${gaitConfig.amplitude_deg}°, angle ${gaitConfig.angle_deg}°`;
+  const restart = document.querySelector<HTMLButtonElement>('#restart')!;
+  let restartAsked = false;
+  restart.addEventListener('click', () => (restartAsked = true));
+  restart.disabled = false;
 
   const resize = () => {
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -126,27 +121,54 @@ async function main() {
   addEventListener('resize', resize);
   resize();
 
-  mujoco.mj_forward(model, data);
+  const [timeText, heldText, windText, status] = ['#time', '#held', '#wind', '#status'].map((id) => document.querySelector(id)!);
+  const seconds = (value: number) => `${value.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
+  const setText = (element: Element, text: string) => {
+    if (element.textContent !== text) element.textContent = text;
+  };
+  const drawHud = () => {
+    const { time } = flight.data;
+    // Comme à l'examen, les premières secondes servent à rattraper le départ et ne comptent pas.
+    const held = Math.max(0, time - Math.max(flight.lastMiss, LIMITS.RECOVERY));
+    setText(timeText, seconds(time));
+    setText(heldText, seconds(held));
+    const wind = Math.hypot(model.opt.wind[0], model.opt.wind[1]);
+    setText(windText, `${wind.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m/s`);
+    setText(status, flight.lost ? 'Engin perdu.' : held >= LIMITS.HOLD ? `Objectif atteint : ${LIMITS.HOLD} s sur place.` : '');
+  };
+
   let last = performance.now();
-  let lastHud = 0;
   let pending = 0;
-  renderer.setAnimationLoop((now) => {
+  const frame = async (now: number) => {
+    if (restartAsked) {
+      restartAsked = false;
+      flight.data.delete();
+      flight = new Flight(mujoco, model, policy, randomStart());
+      pending = 0;
+    }
     // Plafond à 50 ms : après un onglet en arrière-plan, on ne rattrape pas le retard.
     pending += (Math.min(Math.max(now - last, 0), 50) / 1000) * Number(speed.value);
     last = now;
-    for (; pending >= dt; pending -= dt) step();
+    for (; pending >= dt; pending -= dt) if (!flight.lost) await flight.step();
     drawModel();
-    if (lifts.length === cycleSteps && now - lastHud > 250) {
-      const mean = lifts.reduce((a, b) => a + b) / cycleSteps / weight;
-      ratio.textContent = mean.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      lastHud = now;
-    }
+    drawHud();
     controls.update();
     renderer.render(scene, camera);
+  };
+  let busy = false; // une image attend les décisions du pilote : ne pas en commencer une autre
+  renderer.setAnimationLoop((now) => {
+    if (busy) return;
+    busy = true;
+    frame(now).then(() => (busy = false), (error) => {
+      renderer.setAnimationLoop(null);
+      showError(error);
+    });
   });
 }
 
-main().catch((error) => {
+function showError(error: unknown) {
   console.error(error);
-  document.querySelector('#error')!.textContent = `Impossible de lancer la simulation : ${error.message ?? error}`;
-});
+  document.querySelector('#error')!.textContent = `Impossible de lancer la simulation : ${error instanceof Error ? error.message : error}`;
+}
+
+main().catch(showError);

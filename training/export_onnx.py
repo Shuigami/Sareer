@@ -1,7 +1,7 @@
 """Exporte une politique entraînée vers models/hover_policy.onnx, avec des actions de référence pour le web.
 
 Usage : uv run export_onnx.py runs/seed2/policy.zip
-La référence est rejouée par web/tests/policy.test.ts.
+La référence (actions isolées, puis un vol complet) est rejouée par web/tests/policy.test.ts.
 """
 
 import json
@@ -11,6 +11,7 @@ import numpy as np
 import onnx
 import torch
 
+import hover
 from gait import MODEL_PATH
 from hover_env import HoverEnv
 from train import PpoPilot
@@ -48,6 +49,21 @@ def reference(pilot: PpoPilot) -> dict:
     return {"observations": observations.tolist(), "actions": pilot(observations).tolist()}
 
 
+def flight(pilot: PpoPilot) -> dict:
+    """Un vol complet avec vent : départ, puis position, orientation et action à chaque décision."""
+    env = HoverEnv(side_wind=1.0)
+    observation, _ = env.reset(seed=FLIGHTS)
+    start = {"qpos": env.data.qpos[:7].tolist(), "qvel": env.data.qvel[:6].tolist(),
+             "wind": env.model.opt.wind.tolist()}
+    rows, done = [], False
+    while not done:
+        action = pilot(observation)
+        observation, _, terminated, truncated, info = env.step(action)
+        rows.append({"action": action.tolist(), "qpos": env.data.qpos[:7].tolist()})
+        done = terminated or truncated
+    return {"start": start, "rows": rows, "failures": info["failures"]}
+
+
 def export(pilot: PpoPilot, path) -> None:
     policy = pilot.model.policy
     example = torch.zeros(1, *policy.observation_space.shape)
@@ -63,4 +79,8 @@ def export(pilot: PpoPilot, path) -> None:
 if __name__ == "__main__":
     pilot = PpoPilot(sys.argv[1])
     export(pilot, POLICY_PATH)
-    REFERENCE_PATH.write_text(json.dumps(reference(pilot)), encoding="utf-8", newline="\n")
+    limits = {name: getattr(hover, name) for name in (
+        "RECOVERY", "HOLD", "MAX_DISTANCE", "MAX_SPEED", "MAX_TILT", "MAX_HEADING",
+        "START_POSITION", "START_VELOCITY", "START_TILT", "START_SPIN", "MAX_DOWNWASH", "MAX_SIDE_WIND")}
+    content = reference(pilot) | {"flight": flight(pilot), "limits": limits}
+    REFERENCE_PATH.write_text(json.dumps(content), encoding="utf-8", newline="\n")

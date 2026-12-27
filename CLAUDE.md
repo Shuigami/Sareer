@@ -8,9 +8,9 @@ Labo web inspiré de Dune, pour un portfolio. Trois expériences, dans l'ordre :
 - `models/` : MJCF, source unique pour Python et web. `gait.json` : battement par défaut.
   `reference_trajectory.json`, `hover_policy.onnx`, `reference_policy.json` : générés, ne pas éditer.
 - `training/` : Python 3.12 (uv), MuJoCo. Gymnasium, Stable-Baselines3 (PPO), export ONNX.
-- `web/` : Vite, TypeScript, Three.js, `@mujoco/mujoco` (WASM officiel), onnxruntime-web (chargé par `src/policy.ts`, pas encore
-  branché à la page).
+- `web/` : Vite, TypeScript, Three.js, `@mujoco/mujoco` (WASM officiel), onnxruntime-web.
 - `web/src/craft.ts` : habillage 3D de l'ornithoptère, purement visuel. La physique ne connaît que les ellipsoïdes.
+- `web/src/flight.ts` : vol libre piloté, copie de `hover_env.py` et des limites de `hover.py` (parité testée).
 - `training/hover_env.py` : environnement Gymnasium (observations, commandes, récompense).
 - `training/pid.py` : contrôleur classique de référence. `training/exam.py` : fait passer l'examen à un pilote.
 - `training/hover.py` : critère de réussite du vol, fixé avant l'entraînement. Ne pas l'assouplir sans accord.
@@ -46,6 +46,7 @@ Dans `web/` : `pnpm dev`, `pnpm test`, `pnpm build`.
 ## Pièges
 
 - Le battement est écrit deux fois : `training/gait.py` et `web/src/gait.ts`. Modifier les deux ; la parité est testée.
+  Pareil pour `hover_env.py` et `flight.ts` ; relancer ensuite `export_onnx.py`.
 - Garder l'intégrateur `Euler` : `implicitfast` coûte 13 fois plus cher en WASM et y fausse `actuator_force`.
 - Une aile = 5 geoms (tranches). Le geom du milieu porte l'habillage 3D.
 - Le corps est tenu par la soudure `hold`. Vol libre : `data.eq_active[0] = 0`.

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Sareer : banc d'essai de l'ornithoptère</title>
+    <title>Sareer : une IA pilote un ornithoptère</title>
     <link rel="icon" href="data:," />
     <style>
       body { margin: 0; overflow: hidden; background: #f0d3a8; color: #2e2118; font: 15px/1.5 system-ui, sans-serif; }
@@ -14,21 +14,28 @@
       h1 { margin: 0; font-size: 1.25rem; }
       p { margin: 0.25rem 0; }
       label { display: block; margin-top: 0.75rem; }
-      select { font: inherit; color: inherit; background: #fbeed9; border: 1px solid #8a6a48; border-radius: 4px; padding: 0.25rem 0.5rem; }
+      select, button { font: inherit; color: inherit; background: #fbeed9; border: 1px solid #8a6a48; border-radius: 4px; padding: 0.25rem 0.5rem; }
+      button { margin-top: 0.75rem; cursor: pointer; }
+      #status { min-height: 1.5em; } /* le bouton ne bouge pas quand le message apparaît */
+      strong { font-variant-numeric: tabular-nums; }
       footer { position: fixed; bottom: 0; left: 0; right: 0; padding: 0.6rem 1.25rem; font-size: 0.8125rem; background: #f0d3a8e0; }
     </style>
   </head>
   <body>
-    <div id="view" role="img" aria-label="Ornithoptère à huit ailes battantes, corps fixé, vu en 3D"></div>
+    <div id="view" role="img" aria-label="Ornithoptère à huit ailes battantes, en vol libre, vu en 3D"></div>
     <header>
       <h1>Sareer</h1>
-      <p>Banc d'essai de l'ornithoptère, corps fixé.</p>
-      <p id="settings"></p>
-      <p>Portance moyenne / poids : <strong id="ratio">…</strong></p>
+      <p>Une IA fait voler cet ornithoptère sur place. Elle a appris seule, par essais et erreurs, à rattraper un
+        départ de travers et à résister au vent.</p>
+      <p>Durée du vol : <strong id="time">…</strong></p>
+      <p>Sur place depuis : <strong id="held">…</strong></p>
+      <p>Vent de côté : <strong id="wind">…</strong></p>
+      <p id="status" role="status"></p>
+      <button id="restart" type="button" disabled>Recommencer</button>
       <label>Vitesse
         <select id="speed">
-          <option value="1">temps réel</option>
-          <option value="0.1" selected>ralenti ×10</option>
+          <option value="1" selected>temps réel</option>
+          <option value="0.1">ralenti ×10</option>
           <option value="0.03">ralenti ×33</option>
           <option value="0">pause</option>
         </select>
