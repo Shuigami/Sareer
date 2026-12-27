@@ -4,7 +4,12 @@ version = "0.1.0"
 description = "Physique et (plus tard) entraînement de l'ornithoptère Sareer"
 requires-python = "==3.12.*"
 # mujoco doit rester à la même version que @mujoco/mujoco dans web/package.json.
-dependencies = ["matplotlib", "mujoco==4.2.0", "numpy"]
+dependencies = [
+    "gymnasium>=1.4.0",
+    "matplotlib",
+    "mujoco==4.2.0",
+    "numpy",
+]
 
 [dependency-groups]
 dev = ["pytest"]

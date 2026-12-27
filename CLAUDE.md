@@ -7,9 +7,10 @@ Labo web inspiré de Dune, pour un portfolio. Trois expériences, dans l'ordre :
 
 - `models/` : MJCF, source unique pour Python et web. `gait.json` : battement par défaut.
   `reference_trajectory.json` : généré, ne pas éditer.
-- `training/` : Python 3.12 (uv), MuJoCo. À venir : Gymnasium, Stable-Baselines3 (PPO), export ONNX.
+- `training/` : Python 3.12 (uv), MuJoCo. Gymnasium. À venir : Stable-Baselines3 (PPO), export ONNX.
 - `web/` : Vite, TypeScript, Three.js, `@mujoco/mujoco` (WASM officiel). À venir : onnxruntime-web.
 - `web/src/craft.ts` : habillage 3D de l'ornithoptère, purement visuel. La physique ne connaît que les ellipsoïdes.
+- `training/hover_env.py` : environnement Gymnasium (observations, commandes, récompense).
 - `training/hover.py` : critère de réussite du vol, fixé avant l'entraînement. Ne pas l'assouplir sans accord.
 - `docs/physics.md` : hypothèses physiques, résultats, tolérances.
 - Site 100 % statique : ni backend ni base de données.

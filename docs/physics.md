@@ -250,6 +250,44 @@ entraîner avec. Avec 95 succès sur 100, le vrai taux de réussite est entre 89
 - **Pas encore démontré** : qu'un pilote peut réussir l'examen. Le contrôleur classique servira à le vérifier.
 - Non couvert : vent horizontal, rafales, bruit des capteurs, retard de commande.
 
+## Environnement d'entraînement
+
+Code : `training/hover_env.py`. Le pilote décide 50 fois par seconde. Entre deux décisions, les commandes glissent
+linéairement de l'ancienne à la nouvelle, et la phase du battement est intégrée : les moteurs ne voient pas de saut.
+
+### Commandes
+
+| Commande | Plage | Effet mesuré à 10 Hz, ±30°, 45°, corps fixé |
+|---|---|---|
+| Fréquence | 9 à 10,5 Hz | portance ; reste sous le décrochage de 11 à 12 Hz |
+| Amplitude | ±25 à ±35° | portance |
+| Angle d'aile | 35 à 55° | portance, résistance au souffle |
+| Roulis : amplitude gauche contre droite | ±15 % | 276 mN·m |
+| Tangage : amplitude arrière contre avant | ±15 % | 275 mN·m |
+| Lacet : aller plus rapide que le retour, inversé de l'autre côté | ±0,1 | 119 mN·m |
+
+- Lacet : incliner différemment les ailes gauches et droites ne donne que 3 mN·m. Dans le modèle, la traînée dépend à peine
+  de l'angle (voir « Coefficients comparés à des mesures »). On joue donc sur la vitesse : `sin φ + (ε/2) sin 2φ`.
+- L'amplitude de chaque aile est plafonnée à 35°. À pleine amplitude, le roulis et le tangage ne font que réduire un côté.
+- Jeu entre ailes : 26 mm au moins aux réglages essayés avec ces plages. Mesure ponctuelle ; les butées, elles, sont
+  testées pour toutes les combinaisons extrêmes.
+
+### Observations (23)
+
+Dans le repère du corps : direction de la cible, vitesse, vitesse de rotation, verticale, cap visé ; puis la phase du
+battement et la dernière action. Toutes existent aussi dans le navigateur. **Le vent n'est pas observé** : une vraie
+machine ne le mesurerait pas, et le pilote doit s'y adapter.
+
+### Récompense et fin
+
+À chaque décision, 1 au plus : position (0,5), vitesse (0,2), inclinaison (0,15), cap (0,15). Chaque terme tombe à la moitié
+à la limite du critère de réussite. On retire un peu pour la puissance (0,05 à 75 W) et les changements brusques. Ces poids
+sont un choix a priori. Le vol s'arrête à 1,5 m de la cible, à 60° d'inclinaison ou après 12 s.
+**La récompense guide l'entraînement ; seul l'examen dit si le pilote est bon.**
+
+Vitesse : environ 1 200 décisions par seconde sur un cœur et 6 400 sur 8 processus (Ryzen 7 9700X), soit 128 fois
+le temps réel, sans compter l'apprentissage.
+
 ## Tolérance du test Python / WASM
 
 Mêmes commandes, 2 000 pas (0,5 s, 5 battements), corps fixé puis libre (avec une petite rotation initiale), échantillonnés tous les 20 pas.
