@@ -6,8 +6,8 @@ import type { Policy } from './policy';
 const RAD = Math.PI / 180;
 const SUBSTEPS = 80; // pas de simulation par décision : 20 ms
 // Fréquence (Hz), amplitude (rad), angle (rad), roulis, tangage, lacet. L'action [-1, 1] couvre ces plages.
-const LOW = [9, 25 * RAD, 35 * RAD, -0.15, -0.15, -0.1];
-const HIGH = [10.5, 35 * RAD, 55 * RAD, 0.15, 0.15, 0.1];
+export const LOW = [9, 25 * RAD, 35 * RAD, -0.15, -0.15, -0.1];
+export const HIGH = [10.5, 35 * RAD, 55 * RAD, 0.15, 0.15, 0.1];
 const LOST_DISTANCE = 1.5; // m
 const LOST_TILT = 60 * RAD;
 
