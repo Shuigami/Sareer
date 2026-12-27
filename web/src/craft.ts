@@ -45,25 +45,25 @@ const suit = new THREE.MeshStandardMaterial({ color: 0x2b2f33, roughness: 0.7 })
 
 // Coque derrière la cabine : corps, puis poutre de queue pleine.
 const HULL: Section[] = [
-  { x: 0.125, half: [[0.021, -0.066], [0.032, -0.053], [0.052, 0.025], [0.041, 0.057], [0.024, 0.067]] },
-  { x: 0, half: [[0.021, -0.058], [0.032, -0.045], [0.05, 0.015], [0.041, 0.056], [0.023, 0.069]] },
-  { x: -0.115, half: [[0.017, -0.038], [0.027, -0.027], [0.041, 0.017], [0.033, 0.05], [0.018, 0.063]] },
-  { x: -0.175, half: [[0.011, -0.012], [0.018, -0.006], [0.026, 0.022], [0.021, 0.046], [0.012, 0.057]] },
+  { x: 0.125, half: [[0.028, -0.066], [0.038, -0.053], [0.057, 0.025], [0.044, 0.057], [0.028, 0.067]] },
+  { x: 0, half: [[0.027, -0.058], [0.037, -0.045], [0.055, 0.015], [0.045, 0.056], [0.027, 0.069]] },
+  { x: -0.115, half: [[0.021, -0.038], [0.031, -0.027], [0.045, 0.017], [0.037, 0.05], [0.021, 0.063]] },
+  { x: -0.175, half: [[0.013, -0.012], [0.02, -0.006], [0.028, 0.022], [0.023, 0.046], [0.014, 0.057]] },
   { x: -0.47, half: [[0.006, 0.021], [0.009, 0.024], [0.012, 0.033], [0.01, 0.042], [0.006, 0.046]] },
 ];
 // Verrière : toit presque horizontal, nez haut, face avant qui rentre vers le menton.
 const CANOPY: Section[] = [
-  { x: 0.29, half: [[0.013, 0.022], [0.018, 0.027], [0.024, 0.04], [0.019, 0.053], [0.013, 0.058]] },
-  { x: 0.25, half: [[0.021, -0.042], [0.025, -0.04], [0.034, 0.035], [0.027, 0.055], [0.016, 0.061]] },
-  { x: 0.195, half: [[0.026, -0.044], [0.0305, -0.042], [0.044, 0.031], [0.034, 0.056], [0.02, 0.064]] },
-  { x: 0.125, half: [[0.03, -0.044], [0.0345, -0.042], [0.052, 0.025], [0.041, 0.057], [0.024, 0.067]] },
+  { x: 0.29, half: [[0.024, 0.022], [0.029, 0.027], [0.036, 0.04], [0.031, 0.053], [0.024, 0.058]] },
+  { x: 0.25, half: [[0.031, -0.042], [0.035, -0.04], [0.044, 0.035], [0.037, 0.055], [0.025, 0.061]] },
+  { x: 0.195, half: [[0.034, -0.044], [0.0385, -0.042], [0.0465, 0.031], [0.038, 0.056], [0.027, 0.064]] },
+  { x: 0.125, half: [[0.036, -0.044], [0.041, -0.042], [0.057, 0.025], [0.044, 0.057], [0.028, 0.067]] },
 ];
 // Bas de caisse mince sous la verrière.
 const TUB: Section[] = [
-  { x: 0.258, half: [[0.013, -0.05], [0.019, -0.046], [0.024, -0.041], [0.022, -0.037], [0.012, -0.037]] },
-  { x: 0.24, half: [[0.018, -0.059], [0.025, -0.051], [0.029, -0.042], [0.027, -0.037], [0.014, -0.037]] },
-  { x: 0.195, half: [[0.019, -0.067], [0.028, -0.057], [0.033, -0.043], [0.031, -0.038], [0.018, -0.038]] },
-  { x: 0.12, half: [[0.021, -0.066], [0.032, -0.053], [0.037, -0.043], [0.035, -0.038], [0.02, -0.038]] },
+  { x: 0.258, half: [[0.022, -0.05], [0.028, -0.046], [0.034, -0.041], [0.032, -0.037], [0.02, -0.037]] },
+  { x: 0.24, half: [[0.026, -0.059], [0.033, -0.051], [0.038, -0.042], [0.036, -0.037], [0.022, -0.037]] },
+  { x: 0.195, half: [[0.027, -0.067], [0.036, -0.057], [0.041, -0.043], [0.039, -0.038], [0.025, -0.038]] },
+  { x: 0.12, half: [[0.028, -0.066], [0.038, -0.053], [0.0435, -0.043], [0.041, -0.038], [0.027, -0.038]] },
 ];
 /** Section de caisson biseauté, centrée en y. */
 const boxy = (x: number, width: number, low: number, high: number): Section => {
@@ -182,31 +182,14 @@ export function createBody(shoulders: Vec3[]): THREE.Group {
     machine.push(new THREE.IcosahedronGeometry(0.0165, 3).translate(x, y, z));
   }
 
-  // Deux pattes à l'avant : hanche, cuisse blindée, tibia et vérins, long patin à crampons.
-  const width = 0.02;
-  const joints: Vec3[] = [[0.1, 0.018, -0.062], [0.16, 0.058, -0.07], [0.2, 0.074, -0.101], [0.172, 0.07, -0.111], [0.262, 0.084, -0.115]];
-  for (const side of [1, -1]) {
-    const [h, k, a, b, t] = joints.map(([x, y, z]): Vec3 => [x, side * y, z]);
-    const shift = (point: Vec3, x: number, z: number): Vec3 => [point[0] + x, point[1], point[2] + z];
-    const mid = (p: Vec3, q: Vec3, n: number) => new THREE.Vector3(...p).lerp(new THREE.Vector3(...q), n).toArray();
-    machine.push(beam(h, k, [width * 0.7, 0.014], [width * 0.6, 0.012]), beam(k, a, [width * 0.55, 0.013], [width * 0.45, 0.01]));
-    machine.push(new THREE.IcosahedronGeometry(width * 0.42, 1).translate(...k), new THREE.IcosahedronGeometry(width * 0.36, 1).translate(...a));
-    // Vérins de part et d'autre du genou.
-    for (const dx of [0.35 * width, -0.35 * width]) machine.push(strut(shift(mid(h, k, 0.35), dx, -0.006), shift(mid(k, a, 0.7), dx, -0.003), 0.12 * width, 0.09 * width, 6));
-    // Blindages, puis patin effilé et ses crampons.
-    hull.push(beam(shift(mid(h, k, 0.15), 0, 0.006), shift(mid(h, k, 0.95), 0, 0.007), [width, 0.007], [width * 0.8, 0.006]));
-    hull.push(beam(shift(mid(k, a, 0.12), 0, 0.007), shift(mid(k, a, 0.8), 0, 0.007), [width * 0.8, 0.006], [width * 0.6, 0.005]));
-    hull.push(beam(b, mid(b, t, 0.6), [width * 0.8, 0.008], [width, 0.012]), beam(mid(b, t, 0.6), t, [width, 0.012], [width * 0.3, 0.003]));
-    for (const n of [0.1, 0.3, 0.5, 0.7]) machine.push(box([0.005, width * 1.05, 0.005], shift(mid(b, t, n), 0, -0.006)));
-  }
   // Rampe arrière refermée contre le ventre : charnière, panneau et nervures.
-  hull.push(beam([-0.045, 0, -0.053], [-0.115, 0, -0.041], [0.044, 0.008], [0.036, 0.008]), beam([-0.115, 0, -0.041], [-0.176, 0, -0.0145], [0.036, 0.008], [0.022, 0.005]));
-  machine.push(strut([-0.045, -0.024, -0.052], [-0.045, 0.024, -0.052], 0.006, 0.006, 12));
+  hull.push(beam([-0.045, 0, -0.053], [-0.115, 0, -0.041], [0.054, 0.008], [0.042, 0.008]), beam([-0.115, 0, -0.041], [-0.176, 0, -0.0145], [0.042, 0.008], [0.026, 0.005]));
+  machine.push(strut([-0.045, -0.029, -0.052], [-0.045, 0.029, -0.052], 0.006, 0.006, 12));
   for (const y of [0.012, -0.012]) machine.push(beam([-0.055, y, -0.056], [-0.112, y * 0.8, -0.0462], [0.004, 0.004], [0.004, 0.004]));
   // Phares sous le menton.
   for (const side of [1, -1]) {
-    for (const [x, z] of [[0.218, -0.072], [0.21, -0.081]]) {
-      for (const y of [0.006, 0.016]) machine.push(strut([x - 0.02, side * y, z], [x, side * y, z], 0.0045, 0.0045, 10));
+    for (const [x, z] of [[0.222, -0.065], [0.212, -0.073]]) {
+      for (const y of [0.007, 0.018]) machine.push(strut([x - 0.02, side * y, z], [x, side * y, z], 0.0045, 0.0045, 10));
     }
   }
 
@@ -226,7 +209,7 @@ export function createBody(shoulders: Vec3[]): THREE.Group {
     for (let n = 0; n < 7; n++) machine.push(box([0.006, 0.002, 0.014], [-0.435 - 0.0105 * n, side * 0.021, 0.039]));
     // Deux grilles de refroidissement derrière les moyeux arrière.
     for (const z of [0.002, 0.026]) {
-      for (let n = 0; n < 5; n++) machine.push(box([0.005, 0.01, 0.018], [-0.125 - 0.0085 * n, side * (0.037 - 0.0022 * n), z + 0.0012 * n]));
+      for (let n = 0; n < 5; n++) machine.push(box([0.005, 0.01, 0.018], [-0.125 - 0.0085 * n, side * (0.041 - 0.0024 * n), z + 0.0012 * n]));
     }
     machine.push(strut([-0.545, side * 0.0075, 0.031], [-0.58, side * 0.0075, 0.031], 0.0052, 0.0044, 12));
   }
@@ -245,9 +228,9 @@ export function createBody(shoulders: Vec3[]): THREE.Group {
   // Intérieur : tableau de bord, manche, et deux rangs de sièges occupés.
   const seats: THREE.BufferGeometry[] = [];
   const crew: THREE.BufferGeometry[] = [];
-  machine.push(beam([0.236, 0, -0.03], [0.222, 0, -0.008], [0.036, 0.008], [0.044, 0.006]));
+  machine.push(beam([0.236, 0, -0.03], [0.222, 0, -0.008], [0.052, 0.008], [0.06, 0.006]));
   for (const x of [0.192, 0.15]) {
-    for (const y of [0.0155, -0.0155]) {
+    for (const y of [0.0185, -0.0185]) {
       seats.push(box([0.024, 0.02, 0.008], [x, y, -0.027]), beam([x - 0.011, y, -0.026], [x - 0.017, y, 0.018], [0.02, 0.005], [0.016, 0.004]));
       crew.push(beam([x - 0.006, y, -0.022], [x - 0.009, y, 0.008], [0.014, 0.01], [0.019, 0.01]));
       crew.push(new THREE.IcosahedronGeometry(0.0072, 2).translate(x - 0.007, y, 0.018));
