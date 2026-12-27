@@ -38,12 +38,12 @@ const blade = worn(0x5f5945, 0.75, 0.2);
 const seam = new THREE.MeshStandardMaterial({ color: 0x3a3227, roughness: 0.9 });
 const glass = new THREE.MeshStandardMaterial({ color: 0x3f4543, roughness: 0.12, metalness: 0.7 });
 
-// Coque : nez en coin au menton rentrant, pare-brise sur un long plan incliné, puis poutre de queue pleine.
+// Coque : toit presque horizontal, nez haut au menton rentrant, puis poutre de queue pleine.
 const HULL: Section[] = [
-  { x: 0.29, half: [[0.009, -0.031], [0.013, -0.028], [0.019, -0.011], [0.015, -0.006], [0.01, -0.005]] },
-  { x: 0.25, half: [[0.013, -0.061], [0.019, -0.054], [0.031, -0.003], [0.024, 0.008], [0.014, 0.011]] },
-  { x: 0.195, half: [[0.018, -0.068], [0.026, -0.058], [0.043, 0.007], [0.033, 0.027], [0.019, 0.034]] },
-  { x: 0.125, half: [[0.021, -0.066], [0.032, -0.053], [0.053, 0.016], [0.041, 0.052], [0.024, 0.063]] },
+  { x: 0.29, half: [[0.013, 0.008], [0.018, 0.012], [0.024, 0.024], [0.019, 0.032], [0.013, 0.036]] },
+  { x: 0.25, half: [[0.017, -0.056], [0.024, -0.048], [0.034, 0.024], [0.027, 0.039], [0.016, 0.044]] },
+  { x: 0.195, half: [[0.019, -0.067], [0.028, -0.057], [0.044, 0.025], [0.034, 0.047], [0.02, 0.054]] },
+  { x: 0.125, half: [[0.021, -0.066], [0.032, -0.053], [0.052, 0.023], [0.041, 0.055], [0.024, 0.064]] },
   { x: 0, half: [[0.021, -0.058], [0.032, -0.045], [0.05, 0.015], [0.041, 0.056], [0.023, 0.069]] },
   { x: -0.115, half: [[0.017, -0.038], [0.027, -0.027], [0.041, 0.017], [0.033, 0.05], [0.018, 0.063]] },
   { x: -0.175, half: [[0.011, -0.012], [0.018, -0.006], [0.026, 0.022], [0.021, 0.046], [0.012, 0.057]] },
@@ -114,13 +114,13 @@ const band = (x: number, width: number, grow: number) =>
 function panel(i: number, face: number, outline: [number, number][]): THREE.BufferGeometry[] {
   const place = (j: number, contour: [number, number][]) => {
     const [front, back] = [ring(HULL[i]), ring(HULL[i + 1])];
-    const [a, b, c, d] = [front[j], front[j + 1], back[j + 1], back[j]].map((point) => new THREE.Vector3(...point));
+    const [a, b, c, d] = [front[j], front[(j + 1) % RING], back[(j + 1) % RING], back[j]].map((point) => new THREE.Vector3(...point));
     const normal = c.clone().sub(a).cross(b.clone().sub(d)).normalize();
     const points = contour.map(([u, v]) =>
       a.clone().lerp(d, u).lerp(b.clone().lerp(c, u), v).addScaledVector(normal, 0.002).toArray());
     return fromTriangles(points.slice(2).flatMap((point, n) => [points[0], points[n + 1], point]));
   };
-  const mirror = RING - 2 - face;
+  const mirror = face === RING - 1 ? face : RING - 2 - face; // la face ventrale est sa propre symétrique
   const panels = [place(face, outline)];
   if (mirror !== face) panels.push(place(mirror, outline.map(([u, v]): [number, number] => [u, 1 - v]).toReversed()));
   return panels;
@@ -132,6 +132,23 @@ function onHull(i: number, face: number, u: number, v: number): THREE.Vector3 {
   return new THREE.Vector3(HULL[i].x * (1 - u) + HULL[i + 1].x * u, mix(0), mix(1));
 }
 const rect = (u0: number, u1: number, v0: number, v1: number): [number, number][] => [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+
+/** Poutre à section rectangulaire [largeur, hauteur], effilée d'un bout à l'autre. */
+function beam(from: Vec3, to: Vec3, start: [number, number], end: [number, number]): THREE.BufferGeometry {
+  const [a, b] = [new THREE.Vector3(...from), new THREE.Vector3(...to)];
+  const axis = b.clone().sub(a).normalize();
+  const across = new THREE.Vector3(0, 0, 1).cross(axis).normalize();
+  const up = axis.clone().cross(across);
+  const corners = (center: THREE.Vector3, [w, h]: [number, number]) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) =>
+    center.clone().addScaledVector(across, i * w / 2).addScaledVector(up, j * h / 2).toArray());
+  const [p, q] = [corners(a, start), corners(b, end)];
+  const triangles: Vec3[] = [p[0], p[2], p[1], p[0], p[3], p[2], q[0], q[1], q[2], q[0], q[2], q[3]];
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    triangles.push(p[i], p[j], q[j], p[i], q[j], q[i]);
+  }
+  return fromTriangles(triangles);
+}
 
 /** Barre entre deux points : cylindre à `sides` côtés. */
 function strut(from: Vec3, to: Vec3, radius: number, endRadius = radius, sides = 8): THREE.BufferGeometry {
@@ -175,20 +192,30 @@ export function createBody(shoulders: Vec3[]): THREE.Group {
     machine.push(new THREE.IcosahedronGeometry(0.0165, 3).translate(x, y, z));
   }
 
-  // Quatre pattes massives : cuisse, vérin, tibia, pied à deux patins.
+  // Trois paires de pattes : hanche, cuisse blindée, tibia et vérin, long patin crampon.
+  const legs: { hip: Vec3; knee: Vec3; ankle: Vec3; heel: Vec3; toe: Vec3; width: number }[] = [
+    { hip: [0.1, 0.018, -0.062], knee: [0.16, 0.058, -0.07], ankle: [0.2, 0.074, -0.101], heel: [0.172, 0.07, -0.111], toe: [0.262, 0.084, -0.115], width: 0.02 },
+    { hip: [0.015, 0.02, -0.058], knee: [0.01, 0.07, -0.066], ankle: [0, 0.084, -0.102], heel: [0.026, 0.085, -0.112], toe: [-0.034, 0.085, -0.114], width: 0.022 },
+    { hip: [-0.055, 0.018, -0.048], knee: [-0.125, 0.05, -0.071], ankle: [-0.172, 0.063, -0.1], heel: [-0.14, 0.058, -0.111], toe: [-0.245, 0.074, -0.115], width: 0.026 },
+  ];
   for (const side of [1, -1]) {
-    for (const [hip, knee, foot] of [[0.13, 0.19, 0.165], [-0.03, -0.085, -0.06]]) {
-      const h: Vec3 = [hip, side * 0.024, -0.056];
-      const k: Vec3 = [knee, side * 0.064, -0.074];
-      const f: Vec3 = [foot, side * 0.074, -0.108];
-      hull.push(strut(h, k, 0.012, 0.009, 6));
-      machine.push(strut(k, f, 0.0075, 0.006, 6), strut([hip, side * 0.03, -0.068], [knee * 0.6 + foot * 0.4, side * 0.068, -0.088], 0.003));
-      machine.push(new THREE.IcosahedronGeometry(0.0095, 1).translate(...k));
-      for (const dy of [0.007, -0.007]) hull.push(box([0.05, 0.008, 0.006], [f[0] + 0.006, f[1] + dy, f[2] - 0.003]));
+    for (const { hip, knee, ankle, heel, toe, width } of legs) {
+      const [h, k, a, b, t] = [hip, knee, ankle, heel, toe].map(([x, y, z]): Vec3 => [x, side * y, z]);
+      const shift = (point: Vec3, x: number, z: number): Vec3 => [point[0] + x, point[1], point[2] + z];
+      const mid = (p: Vec3, q: Vec3, n: number) => new THREE.Vector3(...p).lerp(new THREE.Vector3(...q), n).toArray();
+      machine.push(beam(h, k, [width * 0.7, 0.014], [width * 0.6, 0.012]), beam(k, a, [width * 0.55, 0.013], [width * 0.45, 0.01]));
+      machine.push(new THREE.IcosahedronGeometry(width * 0.42, 1).translate(...k), new THREE.IcosahedronGeometry(width * 0.36, 1).translate(...a));
+      // Vérins de part et d'autre du genou.
+      for (const dx of [0.007, -0.007]) machine.push(strut(shift(mid(h, k, 0.35), dx, -0.006), shift(mid(k, a, 0.7), dx, -0.003), 0.0024, 0.0018, 6));
+      // Blindages, puis patin effilé et ses crampons.
+      hull.push(beam(shift(mid(h, k, 0.15), 0, 0.006), shift(mid(h, k, 0.95), 0, 0.007), [width, 0.007], [width * 0.8, 0.006]));
+      hull.push(beam(shift(mid(k, a, 0.12), 0, 0.007), shift(mid(k, a, 0.8), 0, 0.007), [width * 0.8, 0.006], [width * 0.6, 0.005]));
+      hull.push(beam(b, mid(b, t, 0.6), [width * 0.8, 0.008], [width, 0.012]), beam(mid(b, t, 0.6), t, [width, 0.012], [width * 0.3, 0.003]));
+      for (const n of [0.1, 0.3, 0.5, 0.7]) machine.push(box([0.005, width * 1.05, 0.005], shift(mid(b, t, n), 0, -0.006)));
     }
   }
   // Châssis ventral et tuyauterie.
-  machine.push(box([0.2, 0.03, 0.014], [0.05, 0, -0.068]));
+  machine.push(box([0.17, 0.036, 0.014], [0.035, 0, -0.062]), box([0.06, 0.03, 0.012], [0.09, 0, -0.07]));
   for (const y of [0.018, -0.018]) {
     machine.push(strut([0.14, y, -0.07], [-0.12, y * 0.9, -0.036], 0.0035));
   }
@@ -211,7 +238,7 @@ export function createBody(shoulders: Vec3[]): THREE.Group {
   machine.push(box([0.05, 0.014, 0.01], [-0.225, 0, -0.005]), box([0.07, 0.01, 0.005], [-0.465, 0, 0.0575]));
 
   // Cadre en relief de la vitre latérale.
-  const frame = [[0, 0.6, 0.3], [1, 0, 0.16], [2, 0, 0.22], [2, 0.35, 0.32], [2, 0.92, 0.88], [1, 0, 0.88], [0, 0.4, 0.84]]
+  const frame = [[0, 0.5, 0.2], [1, 0, 0.16], [2, 0, 0.22], [2, 0.35, 0.32], [2, 0.92, 0.88], [1, 0, 0.88], [0, 0.25, 0.86]]
     .map(([i, u, v]) => onHull(i, 1, u, v));
   for (const side of [1, -1]) {
     frame.forEach((from, n) => {
@@ -221,12 +248,12 @@ export function createBody(shoulders: Vec3[]): THREE.Group {
   }
 
   const windows = [
-    box([0.002, 0.02, 0.012], [0.29, 0, -0.018]), // optique du nez
+    ...panel(0, 9, rect(0.12, 0.85, 0.12, 0.88)), // vitre sous le nez
     // Pare-brise : grande vitre basse en trapèze, puis trois vitres sous le front.
     ...panel(0, 4, [[0.35, 0.14], [1, 0.06], [1, 0.94], [0.35, 0.86]]), ...panel(1, 4, rect(0, 0.9, 0.06, 0.94)), ...panel(1, 3, rect(0.05, 0.9, 0.2, 0.9)),
     ...panel(2, 4, rect(0.06, 0.74, 0.06, 0.94)), ...panel(2, 3, [[0.06, 0.2], [0.62, 0.3], [0.7, 0.9], [0.06, 0.9]]),
     // Vitre latérale d'un seul tenant, en pointe vers l'arrière.
-    ...panel(0, 1, [[0.6, 0.3], [1, 0.16], [1, 0.88], [0.4, 0.84]]), ...panel(1, 1, [[0, 0.16], [1, 0.22], [1, 0.88], [0, 0.88]]),
+    ...panel(0, 1, [[0.5, 0.2], [1, 0.16], [1, 0.88], [0.25, 0.86]]), ...panel(1, 1, [[0, 0.16], [1, 0.22], [1, 0.88], [0, 0.88]]),
     ...panel(2, 1, [[0, 0.22], [0.35, 0.32], [0.92, 0.88], [0, 0.88]]),
   ];
   const seams = [0.108, -0.112, -0.27, -0.35].map((x) => band(x, 0.0014, 0.0004));
