@@ -36,23 +36,29 @@ const hullPaint = worn(0x6d664f, 0.8, 0.15);
 const machinery = worn(0x423d33, 0.6, 0.45);
 const blade = worn(0x5f5945, 0.75, 0.2);
 const seam = new THREE.MeshStandardMaterial({ color: 0x3a3227, roughness: 0.9 });
-const glass = new THREE.MeshStandardMaterial({ color: 0x20262a, roughness: 0.08, metalness: 0.85 });
+const glass = new THREE.MeshStandardMaterial({ color: 0x3f4543, roughness: 0.12, metalness: 0.7 });
 
-// Une seule coque en goutte, du menton jusqu'au bout de la queue.
+// Coque : nez en coin au menton rentrant, pare-brise sur un long plan incliné, puis poutre de queue pleine.
 const HULL: Section[] = [
-  { x: 0.25, half: [[0.013, -0.06], [0.021, -0.053], [0.024, -0.043], [0.019, -0.033], [0.011, -0.029]] },
-  { x: 0.215, half: [[0.019, -0.067], [0.035, -0.055], [0.041, -0.031], [0.032, -0.005], [0.017, 0.005]] },
-  { x: 0.15, half: [[0.023, -0.069], [0.042, -0.053], [0.053, -0.021], [0.042, 0.024], [0.022, 0.04]] },
-  { x: 0.07, half: [[0.024, -0.063], [0.041, -0.046], [0.054, -0.01], [0.045, 0.04], [0.024, 0.06]] },
-  { x: -0.04, half: [[0.022, -0.051], [0.037, -0.036], [0.05, -0.002], [0.043, 0.049], [0.024, 0.068]] },
-  { x: -0.13, half: [[0.016, -0.031], [0.026, -0.02], [0.035, 0.008], [0.03, 0.045], [0.017, 0.06]] },
-  { x: -0.21, half: [[0.01, -0.009], [0.017, -0.002], [0.022, 0.016], [0.019, 0.038], [0.011, 0.047]] },
-  { x: -0.43, half: [[0.006, 0.019], [0.009, 0.022], [0.012, 0.031], [0.01, 0.041], [0.006, 0.045]] },
+  { x: 0.29, half: [[0.009, -0.031], [0.013, -0.028], [0.019, -0.011], [0.015, -0.006], [0.01, -0.005]] },
+  { x: 0.25, half: [[0.013, -0.061], [0.019, -0.054], [0.031, -0.003], [0.024, 0.008], [0.014, 0.011]] },
+  { x: 0.195, half: [[0.018, -0.068], [0.026, -0.058], [0.043, 0.007], [0.033, 0.027], [0.019, 0.034]] },
+  { x: 0.125, half: [[0.021, -0.066], [0.032, -0.053], [0.053, 0.016], [0.041, 0.052], [0.024, 0.063]] },
+  { x: 0, half: [[0.021, -0.058], [0.032, -0.045], [0.05, 0.015], [0.041, 0.056], [0.023, 0.069]] },
+  { x: -0.115, half: [[0.017, -0.038], [0.027, -0.027], [0.041, 0.017], [0.033, 0.05], [0.018, 0.063]] },
+  { x: -0.175, half: [[0.011, -0.012], [0.018, -0.006], [0.026, 0.022], [0.021, 0.046], [0.012, 0.057]] },
+  { x: -0.47, half: [[0.006, 0.021], [0.009, 0.024], [0.012, 0.033], [0.01, 0.042], [0.006, 0.046]] },
 ];
-const TAIL: Section[] = [
-  { x: -0.4, half: [[0.008, 0.013], [0.013, 0.018], [0.016, 0.031], [0.013, 0.045], [0.008, 0.05]] },
-  { x: -0.425, half: [[0.011, 0.01], [0.018, 0.016], [0.021, 0.032], [0.018, 0.048], [0.011, 0.054]] },
-  { x: -0.475, half: [[0.009, 0.016], [0.014, 0.02], [0.017, 0.033], [0.014, 0.046], [0.009, 0.05]] },
+/** Section de caisson biseauté, centrée en y. */
+const boxy = (x: number, width: number, low: number, high: number): Section => {
+  const bevel = Math.min(width, (high - low) / 2) * 0.35;
+  return { x, half: [[width - bevel, low], [width, low + bevel], [width, (low + high) / 2], [width, high - bevel], [width - bevel, high]] };
+};
+// Bloc de queue : caisson, étage plus étroit, carénage suspendu dessous.
+const TAIL = [
+  [boxy(-0.405, 0.011, 0.024, 0.049), boxy(-0.425, 0.02, 0.018, 0.057), boxy(-0.51, 0.021, 0.018, 0.056), boxy(-0.52, 0.016, 0.022, 0.052)],
+  [boxy(-0.518, 0.0155, 0.022, 0.051), boxy(-0.55, 0.014, 0.024, 0.049)],
+  [boxy(-0.415, 0.007, 0.014, 0.022), boxy(-0.435, 0.014, 0.006, 0.022), boxy(-0.49, 0.013, 0.008, 0.022), boxy(-0.505, 0.008, 0.014, 0.022)],
 ];
 
 const RING = 10;
@@ -102,26 +108,30 @@ const band = (x: number, width: number, grow: number) =>
   loft([hullAt(x + width / 2, grow), hullAt(x, grow), hullAt(x - width / 2, grow)]);
 
 /**
- * Plaque posée sur la facette `face` entre les sections `i` et `i + 1` de la coque.
- * u va de l'avant à l'arrière, v suit la section ; `inset` est la marge en mètres.
+ * Panneau posé sur la facette `face` entre les sections `i` et `i + 1` de la coque, et sur la facette symétrique.
+ * Contour en (u, v), sens direct : u va de l'avant à l'arrière, v du ventre vers le dos.
  */
-function patch(i: number, face: number, inset: number, [u0, u1] = [0, 1], [v0, v1] = [0, 1]): THREE.BufferGeometry {
-  const [front, back] = [ring(HULL[i]), ring(HULL[i + 1])];
-  const corner = (r: Vec3[], j: number) => new THREE.Vector3(...r[j]);
-  const [a, b, c, d] = [corner(front, face), corner(front, face + 1), corner(back, face + 1), corner(back, face)];
-  const normal = c.clone().sub(a).cross(b.clone().sub(d)).normalize();
-  const du = inset / a.clone().lerp(b, 0.5).distanceTo(d.clone().lerp(c, 0.5));
-  const at = (u: number, v: number): Vec3 => {
-    const [start, end] = [a.clone().lerp(d, u), b.clone().lerp(c, u)];
-    const dv = inset / start.distanceTo(end);
-    return start.lerp(end, v + (v < 0.5 ? dv : -dv)).addScaledVector(normal, 0.0009).toArray();
+function panel(i: number, face: number, outline: [number, number][]): THREE.BufferGeometry[] {
+  const place = (j: number, contour: [number, number][]) => {
+    const [front, back] = [ring(HULL[i]), ring(HULL[i + 1])];
+    const [a, b, c, d] = [front[j], front[j + 1], back[j + 1], back[j]].map((point) => new THREE.Vector3(...point));
+    const normal = c.clone().sub(a).cross(b.clone().sub(d)).normalize();
+    const points = contour.map(([u, v]) =>
+      a.clone().lerp(d, u).lerp(b.clone().lerp(c, u), v).addScaledVector(normal, 0.002).toArray());
+    return fromTriangles(points.slice(2).flatMap((point, n) => [points[0], points[n + 1], point]));
   };
-  const [lo, hi] = [u0 + du, u1 - du];
-  return fromTriangles([at(lo, v0), at(hi, v1), at(lo, v1), at(lo, v0), at(hi, v0), at(hi, v1)]);
+  const mirror = RING - 2 - face;
+  const panels = [place(face, outline)];
+  if (mirror !== face) panels.push(place(mirror, outline.map(([u, v]): [number, number] => [u, 1 - v]).toReversed()));
+  return panels;
 }
-/** La même plaque des deux côtés. */
-const patches = (i: number, face: number, ...rest: [number, [number, number]?]) =>
-  [patch(i, face, ...rest), patch(i, RING - 2 - face, ...rest)];
+/** Point de la facette `face` côté gauche, pour poser un cadre. */
+function onHull(i: number, face: number, u: number, v: number): THREE.Vector3 {
+  const [a, b, c, d] = [HULL[i].half[face], HULL[i].half[face + 1], HULL[i + 1].half[face + 1], HULL[i + 1].half[face]];
+  const mix = (n: 0 | 1) => (a[n] * (1 - u) + d[n] * u) * (1 - v) + (b[n] * (1 - u) + c[n] * u) * v;
+  return new THREE.Vector3(HULL[i].x * (1 - u) + HULL[i + 1].x * u, mix(0), mix(1));
+}
+const rect = (u0: number, u1: number, v0: number, v1: number): [number, number][] => [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
 
 /** Barre entre deux points : cylindre à `sides` côtés. */
 function strut(from: Vec3, to: Vec3, radius: number, endRadius = radius, sides = 8): THREE.BufferGeometry {
@@ -152,7 +162,7 @@ function assemble(parts: [THREE.Material, THREE.BufferGeometry[]][]): THREE.Grou
 
 /** `shoulders` : positions des articulations d'aile dans le repère du corps, lues dans le modèle physique. */
 export function createBody(shoulders: Vec3[]): THREE.Group {
-  const hull = [loft(HULL), loft(TAIL)];
+  const hull = [loft(HULL), ...TAIL.map(loft)];
   const machine: THREE.BufferGeometry[] = [];
 
   // Moyeux : carénage qui sort de la coque, bague, puis rotule sur l'articulation.
@@ -181,22 +191,45 @@ export function createBody(shoulders: Vec3[]): THREE.Group {
   machine.push(box([0.2, 0.03, 0.014], [0.05, 0, -0.068]));
   for (const y of [0.018, -0.018]) {
     machine.push(strut([0.14, y, -0.07], [-0.12, y * 0.9, -0.036], 0.0035));
-    machine.push(strut([-0.12, y * 0.8, 0.061], [-0.4, y * 0.35, 0.046], 0.0022));
-    machine.push(strut([0.24, y * 0.7, -0.058], [0.285, y * 0.7, -0.06], 0.0022, 0.0012));
-    machine.push(strut([-0.47, y * 0.45, 0.033], [-0.498, y * 0.45, 0.034], 0.006, 0.008, 14));
   }
-  // Colliers de la poutre de queue.
-  for (const x of [-0.225, -0.262, -0.298, -0.333, -0.367]) machine.push(band(x, 0.009, 0.0022));
 
-  // Pare-brise du menton au front, puis vitres latérales ; le reste de la tôle dessine les montants.
+  // Queue : rail nervuré sous chaque flanc, nacelle ventrale, persiennes du bloc, trois canons.
+  for (const side of [1, -1]) {
+    machine.push(strut([-0.165, side * 0.0205, -0.004], [-0.43, side * 0.0105, 0.0225], 0.0028, 0.002, 4));
+    for (let n = 0; n < 9; n++) {
+      const t = (n + 0.5) / 9;
+      machine.push(box([0.004, 0.005, 0.009], [-0.165 - 0.265 * t, side * (0.021 - 0.0095 * t), -0.002 + 0.0265 * t]));
+    }
+    for (let n = 0; n < 7; n++) machine.push(box([0.006, 0.002, 0.014], [-0.435 - 0.0105 * n, side * 0.021, 0.039]));
+    // Deux grilles de refroidissement derrière les moyeux arrière.
+    for (const z of [0.002, 0.026]) {
+      for (let n = 0; n < 5; n++) machine.push(box([0.005, 0.01, 0.018], [-0.125 - 0.0085 * n, side * (0.037 - 0.0022 * n), z + 0.0012 * n]));
+    }
+    machine.push(strut([-0.545, side * 0.0075, 0.031], [-0.58, side * 0.0075, 0.031], 0.0052, 0.0044, 12));
+  }
+  machine.push(strut([-0.545, 0, 0.043], [-0.57, 0, 0.043], 0.0045, 0.0045, 12));
+  machine.push(box([0.05, 0.014, 0.01], [-0.225, 0, -0.005]), box([0.07, 0.01, 0.005], [-0.465, 0, 0.0575]));
+
+  // Cadre en relief de la vitre latérale.
+  const frame = [[0, 0.6, 0.3], [1, 0, 0.16], [2, 0, 0.22], [2, 0.35, 0.32], [2, 0.92, 0.88], [1, 0, 0.88], [0, 0.4, 0.84]]
+    .map(([i, u, v]) => onHull(i, 1, u, v));
+  for (const side of [1, -1]) {
+    frame.forEach((from, n) => {
+      const to = frame[(n + 1) % frame.length];
+      hull.push(strut([from.x, side * from.y, from.z], [to.x, side * to.y, to.z], 0.0034, 0.0034, 6));
+    });
+  }
+
   const windows = [
-    ...patches(0, 2, 0.0028), ...patches(0, 3, 0.0024), patch(0, 4, 0.0024),
-    ...patches(1, 2, 0.0032), ...patches(1, 3, 0.003), patch(1, 4, 0.003), ...patches(1, 1, 0.0036),
-    ...patches(2, 2, 0.0065, [0, 0.62]),
+    box([0.002, 0.02, 0.012], [0.29, 0, -0.018]), // optique du nez
+    // Pare-brise : grande vitre basse en trapèze, puis trois vitres sous le front.
+    ...panel(0, 4, [[0.35, 0.14], [1, 0.06], [1, 0.94], [0.35, 0.86]]), ...panel(1, 4, rect(0, 0.9, 0.06, 0.94)), ...panel(1, 3, rect(0.05, 0.9, 0.2, 0.9)),
+    ...panel(2, 4, rect(0.06, 0.74, 0.06, 0.94)), ...panel(2, 3, [[0.06, 0.2], [0.62, 0.3], [0.7, 0.9], [0.06, 0.9]]),
+    // Vitre latérale d'un seul tenant, en pointe vers l'arrière.
+    ...panel(0, 1, [[0.6, 0.3], [1, 0.16], [1, 0.88], [0.4, 0.84]]), ...panel(1, 1, [[0, 0.16], [1, 0.22], [1, 0.88], [0, 0.88]]),
+    ...panel(2, 1, [[0, 0.22], [0.35, 0.32], [0.92, 0.88], [0, 0.88]]),
   ];
-  // Joints de tôle et ouïes d'aération.
-  const seams = [0.118, 0.02, -0.075, -0.165].map((x) => band(x, 0.0016, 0.0004));
-  for (let n = 0; n < 5; n++) seams.push(...patches(4, 1, 0.0022, [0.3 + 0.11 * n, 0.38 + 0.11 * n]));
+  const seams = [0.108, -0.112, -0.27, -0.35].map((x) => band(x, 0.0014, 0.0004));
 
   return assemble([[hullPaint, hull], [machinery, machine], [glass, windows], [seam, seams]]);
 }
