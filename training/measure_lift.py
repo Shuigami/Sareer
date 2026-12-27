@@ -32,7 +32,7 @@ def measure(model: mujoco.MjModel, frequency: float, amplitude_deg: float, angle
     settle = round(SETTLE_CYCLES / frequency / dt)
     steps = round(MEASURE_CYCLES / frequency / dt)
     fluid, support = np.zeros((steps, 3)), np.zeros(steps)
-    torque, power = np.zeros((steps, model.nu)), np.zeros(steps)
+    torque, power = np.zeros((steps, model.nu)), np.zeros((steps, model.nu))
     wings = np.zeros((steps, 2))
     drift = 0.0
     for i in range(settle + steps):
@@ -47,11 +47,9 @@ def measure(model: mujoco.MjModel, frequency: float, amplitude_deg: float, angle
         # qfrc_*[:3] est donc la force totale sur l'engin.
         fluid[k] = data.qfrc_fluid[:3]
         support[k] = data.qfrc_constraint[2]
-        # implicitfast amortit avec la vitesse de fin de pas, alors qu'actuator_force utilise celle de début :
-        # on rétablit le couple réellement appliqué, sinon il est surestimé d'un facteur ~2 à 0,5 ms.
-        before, after = data.actuator_velocity, data.qvel[6:]
-        torque[k] = data.actuator_force + model.actuator_biasprm[:, 2] * (after - before)
-        power[k] = torque[k] @ (before + after) / 2
+        # Avec l'intégrateur Euler, actuator_force est le couple réellement appliqué pendant le pas.
+        torque[k] = data.actuator_force
+        power[k] = torque[k] * (data.actuator_velocity + data.qvel[6:]) / 2
         wings[k] = data.qpos[7:9]
         drift = max(drift, np.abs(data.qpos[:3]).max())
     if data.warning.number.any():
@@ -71,8 +69,9 @@ def measure(model: mujoco.MjModel, frequency: float, amplitude_deg: float, angle
         "thrust_n": fluid[:, 0].mean(),
         "peak_stroke_torque_nm": np.abs(torque[:, ::2]).max(),
         "peak_pitch_torque_nm": np.abs(torque[:, 1::2]).max(),
-        "mean_power_w": power.mean(),
-        "mean_positive_power_w": np.maximum(power, 0).mean(),
+        "mean_power_w": power.sum(axis=1).mean(),
+        # Somme par moteur : l'un ne peut pas utiliser l'énergie rendue par l'autre.
+        "mean_positive_power_w": np.maximum(power, 0).sum(axis=1).mean(),
         "actual_amplitude_deg": math.degrees(np.ptp(wings[:, 0]) / 2),
         "body_drift_m": drift,
     }
@@ -146,7 +145,7 @@ def main() -> None:
     best = max(rows, key=lambda r: r["lift_n"])
     gait = best["frequency_hz"], best["amplitude_deg"], best["angle_deg"]
     print(f"\nConvergence en pas de temps au réglage le plus rapide {gait} :")
-    for dt in (5e-4, 2.5e-4, 1e-4, 5e-5):
+    for dt in (2.5e-4, 1e-4, 5e-5):
         model.opt.timestep = dt
         r = measure(model, *gait)
         print(f"  dt = {dt * 1000:.2f} ms : portance / poids = {r['lift_over_weight']:.4f}, "

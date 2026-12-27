@@ -13,7 +13,7 @@ from gait import MODEL_PATH, start, wing_targets
 GAIT_PATH = MODEL_PATH.with_name("gait.json")
 REFERENCE_PATH = MODEL_PATH.with_name("reference_trajectory.json")
 PUSH = [0.1, 0.2, 0.3]  # rad/s, rotation initiale du cas libre : sans elle, la symétrie garde le corps droit
-STEPS = 2000  # 1 s, soit 10 battements
+STEPS = 2000  # 0,5 s, soit 5 battements
 SAMPLE_EVERY = 20
 
 

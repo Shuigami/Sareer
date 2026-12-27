@@ -23,6 +23,22 @@ def test_lift_exceeds_weight_and_matches_support_force(model):
     assert r["lift_n"] == pytest.approx(r["lift_from_support_n"], rel=0.01)
 
 
+def test_motors_stay_within_limits(model):
+    # Budget de docs/physics.md : 75 W. Le MJCF borne le couple, pas la puissance.
+    r = measure(model, 10, 35, 40)
+    assert r["peak_stroke_torque_nm"] <= 0.5 and r["peak_pitch_torque_nm"] <= 0.1
+    assert r["mean_positive_power_w"] < 75
+
+
+def test_spin_drag_uses_the_chord_not_the_span(model):
+    # Une aile en un seul bloc donne 0,51 N·m à cette vitesse, voir docs/physics.md.
+    data = mujoco.MjData(model)
+    dof = model.joint("wing1_left_pitch").dofadr[0]
+    data.qvel[dof] = 113
+    mujoco.mj_forward(model, data)
+    assert abs(data.qfrc_fluid[dof]) < 0.03
+
+
 def test_vertical_wing_has_no_mean_lift(model):
     # Corde verticale : le battement est symétrique, la portance moyenne doit s'annuler.
     assert abs(measure(model, 10, 35, 90)["lift_over_weight"]) < 0.01
@@ -43,7 +59,7 @@ def test_free_body_keeps_the_lift(model):
 def test_wings_never_touch(model, amplitude):
     gait = 10, math.radians(amplitude), math.radians(40)
     data = start(model, *gait)
-    pairs = list(itertools.combinations([model.geom(f"wing{i}_{s}").id for i in range(1, 5) for s in ("left", "right")], 2))
+    pairs = [(a, b) for a, b in itertools.combinations(range(1, model.ngeom), 2) if model.geom_bodyid[a] != model.geom_bodyid[b]]
     gap = math.inf
     for _ in range(round(2 / 10 / model.opt.timestep)):
         data.ctrl[:] = wing_targets(data.time, *gait)

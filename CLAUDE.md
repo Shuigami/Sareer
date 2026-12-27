@@ -39,6 +39,7 @@ Dans `web/` : `pnpm dev`, `pnpm test`, `pnpm build`.
 ## Pièges
 
 - Le battement est écrit deux fois : `training/gait.py` et `web/src/gait.ts`. Modifier les deux ; la parité est testée.
-- `actuator_force` est faux avec `implicitfast` : voir `measure_lift.py`.
+- Garder l'intégrateur `Euler` : `implicitfast` coûte 13 fois plus cher en WASM et y fausse `actuator_force`.
+- Une aile = 5 geoms (tranches). Le geom du milieu porte l'habillage 3D.
 - Le corps est tenu par la soudure `hold`. Vol libre : `data.eq_active[0] = 0`.
 - Dans l'app Claude sous Windows, les Python téléchargés par uv sont cassés : utiliser le Python 3.12 du système.

@@ -9,6 +9,7 @@ import { gaitFromConfig, wingTargets } from './gait';
 
 const SAND = 0xd9a066;
 const SKY = 0xf0d3a8;
+const WING_CHORD = 0.06; // m, corde maximale du contour, voir docs/physics.md
 
 async function main() {
   const mujoco = await loadMujoco({ locateFile: () => wasmUrl });
@@ -64,12 +65,15 @@ async function main() {
   const physicsMaterial = new THREE.MeshBasicMaterial({ color: 0x0b4f8a, wireframe: true, transparent: true, opacity: 0.25 });
   const vec3 = (array: Float64Array, i: number) => [array[3 * i], array[3 * i + 1], array[3 * i + 2]] as [number, number, number];
   const shapes: THREE.Mesh[] = [];
-  // Geom 0 : le corps. Geoms 1 à 8 : les ailes, dans l'ordre des bodies 2 à 9.
+  // Geom 0 : le corps. Puis 5 tranches par aile, dans l'ordre des bodies 2 à 9 ; celle du milieu porte l'habillage.
+  const SLICES = 5;
   const nodes = Array.from({ length: model.ngeom as number }, (_, i) => {
     const size = vec3(model.geom_size, i);
     const node = i === 0
-      ? createBody(Array.from({ length: model.ngeom - 1 }, (_, w) => vec3(model.body_pos, w + 2)))
-      : createWing(2 * size[1], 2 * size[0], model.geom_pos[3 * i + 1] > 0 ? 1 : -1);
+      ? createBody(Array.from({ length: model.nbody - 2 }, (_, w) => vec3(model.body_pos, w + 2)))
+      : (i - 1) % SLICES === 2
+        ? createWing(SLICES * 2 * size[1], WING_CHORD, model.geom_pos[3 * i + 1] > 0 ? 1 : -1)
+        : new THREE.Group();
     const shape = new THREE.Mesh(sphere, physicsMaterial);
     shape.scale.set(...size);
     shapes.push(shape);
