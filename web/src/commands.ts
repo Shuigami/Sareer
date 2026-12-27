@@ -24,6 +24,7 @@ const LEANS = ['vers l\'avant', 'vers l\'avant droit', 'vers la droite', 'vers l
   'vers l\'arrière', 'vers l\'arrière gauche', 'vers la gauche', 'vers l\'avant gauche'];
 
 const BEAT = 5; // décisions par battement environ : les commandes tremblent à chaque battement, la courbe en est la moyenne
+const MARK_GAP = 25; // décisions, soit 0,5 s
 const SHOWN = 25; // décisions, soit 0,5 s, pour les valeurs écrites
 
 const mean = (rows: number[][], i: number) => rows.reduce((sum, row) => sum + row[i], 0) / rows.length;
@@ -45,14 +46,15 @@ export function showCommands(list: HTMLElement, lean: HTMLElement) {
     list.append(row);
     return { value: row.querySelector('strong')!, change: row.querySelector('.change')!, line: row.querySelector('polyline')! };
   });
-  let changedAt = -Infinity; // décision
+  let changes: number[] = []; // décisions où le vent a changé
   let drawn: number[] | undefined;
   return {
     draw({ recent, decisions }: Flight) {
       const newest = recent.at(-1);
       if (!newest || newest === drawn) return;
       drawn = newest;
-      const age = decisions - changedAt;
+      changes = changes.filter((at) => decisions - at < RECENT);
+      const marks = changes.map((at) => `M${RECENT - decisions + at} -1.1V1.1`).join('');
       rows.forEach(({ value, change, line }, i) => {
         value.textContent = describe(i, mean(recent.slice(-SHOWN), i));
         const up = i === 5 ? 1 : -1; // vers le haut : plus, à droite ou vers l'avant
@@ -60,12 +62,14 @@ export function showCommands(list: HTMLElement, lean: HTMLElement) {
         let points = '';
         for (let k = BEAT; k <= recent.length; k++) points += `${RECENT - recent.length + k},${Math.max(-edge, Math.min(edge, up * mean(recent.slice(k - BEAT, k), i))).toFixed(3)} `;
         line.setAttribute('points', points);
-        change.setAttribute('d', age < RECENT ? `M${RECENT - age} -1.1V1.1` : '');
+        change.setAttribute('d', marks);
       });
       lean.textContent = describeLean(recent);
     },
-    /** Repère sur les courbes le moment où le vent change. */
-    mark: ({ decisions }: Flight) => (changedAt = decisions),
-    clearMark: () => (changedAt = -Infinity),
+    /** Repère sur les courbes le moment où le vent change, au plus une fois par demi-seconde de vol. */
+    mark({ decisions }: Flight) {
+      if (decisions - (changes.at(-1) ?? -Infinity) >= MARK_GAP) changes.push(decisions);
+    },
+    clearMarks: () => (changes = []),
   };
 }

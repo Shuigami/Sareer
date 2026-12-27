@@ -151,13 +151,11 @@ async function main() {
     drawWind();
   };
   const commands = showCommands(document.querySelector('#commands')!, document.querySelector('#lean')!);
-  let windChangedAt = -Infinity;
   let windChosen = false; // un vent choisi à la main est gardé au vol suivant
   for (const input of [windSpeed, windFrom]) {
     input.addEventListener('input', () => {
       windChosen = true;
-      if (performance.now() - windChangedAt > 1000) commands.mark(flight); // un seul repère par geste
-      windChangedAt = performance.now();
+      commands.mark(flight);
       applyWind();
     });
     input.disabled = false;
@@ -234,7 +232,7 @@ async function main() {
       flight.data.delete();
       flight = new Flight(mujoco, model, policy, randomStart());
       pending = 0;
-      commands.clearMark();
+      commands.clearMarks();
       if (windChosen) applyWind();
       else showFlightWind();
     }
