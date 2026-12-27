@@ -1,0 +1,3 @@
+# Script inutile ici : il ne fait que vérifier un numéro de version.
+allowBuilds:
+  protobufjs: false
