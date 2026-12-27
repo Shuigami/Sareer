@@ -15,9 +15,8 @@ Le nom de domaine passe par Cloudflare.
 
 Pour annuler : retirer le bloc de `/srv/proxy/Caddyfile`, recharger, puis `docker compose down` dans `/srv/sareer`.
 
-Au 27 décembre 2026, l'adresse répond 525 : Cloudflare joint un serveur, mais sans connexion sécurisée possible. C'est
-attendu tant que le Caddy partagé ne connaît pas ce site. Si l'erreur reste, il n'a pas obtenu son certificat : regarder
-ses journaux.
+Le certificat arrive quelques secondes après le rechargement ; d'ici là, l'adresse répond 525. Si l'erreur reste, regarder les
+journaux du Caddy partagé.
 
 ## À chaque version
 
@@ -41,7 +40,7 @@ Pour revenir en arrière : se placer sur l'ancien commit, `pnpm install`, puis r
 Une première visite charge environ 4 Mo, dont 3,8 Mo pour MuJoCo et ONNX Runtime. Ensuite, le navigateur les garde. Par
 défaut, Cloudflare ne met pas les `.wasm` en cache : chaque nouveau visiteur les prend donc sur le VPS.
 
-## Essayé
+## Première mise en ligne
 
-Le 27 décembre 2026, avec deux Caddy 2.11.9 dans Docker sur la machine de développement, en HTTP : les deux pages, la
-compression, la durée de conservation et l'erreur 404. Pas essayé : l'envoi vers le VPS, le certificat et Cloudflare.
+Le 27 décembre 2026. Certificat obtenu en quelques secondes, les deux pages vérifiées en ligne, les dix autres sites du VPS
+répondent comme avant.
