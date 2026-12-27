@@ -9,6 +9,7 @@ Labo web inspiré de Dune, pour un portfolio. Trois expériences, dans l'ordre :
   `reference_trajectory.json` : généré, ne pas éditer.
 - `training/` : Python 3.12 (uv), MuJoCo. À venir : Gymnasium, Stable-Baselines3 (PPO), export ONNX.
 - `web/` : Vite, TypeScript, Three.js, `@mujoco/mujoco` (WASM officiel). À venir : onnxruntime-web.
+- `web/src/craft.ts` : habillage 3D de l'ornithoptère, purement visuel. La physique ne connaît que les ellipsoïdes.
 - `docs/physics.md` : hypothèses physiques, résultats, tolérances.
 - Site 100 % statique : ni backend ni base de données.
 - Production : VPS derrière un Caddy existant, sareer.shuii.net. Ne pas déployer sans demande.
@@ -21,7 +22,8 @@ Labo web inspiré de Dune, pour un portfolio. Trois expériences, dans l'ordre :
 - Unités SI. Toute hypothèse physique est écrite et justifiée dans `docs/physics.md`.
 - Ne jamais ajuster un paramètre physique en silence pour que ça vole. Si ça ne vole pas, montrer les chiffres.
 - Seeds fixées, configs d'entraînement versionnées, checkpoints hors de git.
-- Projet de fan non officiel : mention dans le README et en bas du site. Aucun visuel, son, logo ou modèle 3D des films.
+- Projet de fan non officiel : mention dans le README et en bas du site. Aucun fichier, image, son
+  ou logo des films. Exception décidée par l'auteur : l'ornithoptère reproduit le design du film, modélisé par nous.
 - Ni issue, ni push, ni déploiement sans accord.
 
 ## Commandes

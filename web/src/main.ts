@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import modelXml from '../../models/ornithopter.xml?raw';
 import gaitConfig from '../../models/gait.json';
+import { createBody, createWing } from './craft';
 import { gaitFromConfig, wingTargets } from './gait';
 
 const SAND = 0xd9a066;
@@ -28,50 +29,71 @@ async function main() {
   scene.fog = new THREE.Fog(SKY, 3, 9);
   const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 50);
   camera.up.set(0, 0, 1); // MuJoCo : z vers le haut
-  camera.position.set(1.0, 0.85, 0.5);
+  camera.position.set(1.35, 0.95, 0.45);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.minDistance = 0.4;
   controls.maxDistance = 4;
   controls.maxPolarAngle = Math.PI * 0.6;
 
-  scene.add(new THREE.HemisphereLight(0xfff1dc, SAND, 1.6));
-  const sun = new THREE.DirectionalLight(0xfff0d8, 3);
-  sun.position.set(-1, 1.2, 2);
+  // Ciel, horizon et sable en dégradé : éclairage ambiant et reflets du vitrage.
+  const dome = new THREE.SphereGeometry(10, 32, 32);
+  const [zenith, horizon, sand] = [new THREE.Color(0xa9bccb), new THREE.Color(0xfff0d6), new THREE.Color(SAND).multiplyScalar(0.7)];
+  const heights = dome.getAttribute('position');
+  dome.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: heights.count }, (_, i) => {
+    const z = heights.getZ(i) / 10;
+    return (z > 0 ? horizon.clone().lerp(zenith, Math.sqrt(z)) : sand).toArray();
+  }).flat(), 3));
+  const skyScene = new THREE.Scene().add(new THREE.Mesh(dome, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  const environment = new THREE.PMREMGenerator(renderer);
+  scene.environment = environment.fromScene(skyScene, 0.01).texture;
+  environment.dispose();
+  const sun = new THREE.DirectionalLight(0xffecd0, 2.6);
+  sun.position.set(0.8, 1.4, 2);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -0.8, right: 0.8, top: 0.8, bottom: -0.8, far: 5 });
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.normalBias = 0.002;
+  Object.assign(sun.shadow.camera, { left: -0.9, right: 0.9, top: 0.9, bottom: -0.9, far: 5 });
   scene.add(sun);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: SAND, roughness: 1 }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: SAND, roughness: 1, envMapIntensity: 0.45 }));
   ground.position.z = -0.4;
   ground.receiveShadow = true;
   scene.add(ground);
 
-  // Le modèle ne contient que des ellipsoïdes : une sphère unité mise à l'échelle suffit.
+  // Chaque geom physique porte son habillage et, au choix, l'ellipsoïde réellement simulé.
   const sphere = new THREE.SphereGeometry(1, 48, 24);
-  const meshes = Array.from({ length: model.ngeom as number }, (_, i) => {
-    const [r, g, b, a] = model.geom_rgba.subarray(4 * i, 4 * i + 4);
-    const material = new THREE.MeshStandardMaterial({ opacity: a, transparent: a < 1, roughness: 0.7 });
-    material.color.setRGB(r, g, b, THREE.SRGBColorSpace);
-    const mesh = new THREE.Mesh(sphere, material);
-    mesh.castShadow = true;
-    mesh.matrixAutoUpdate = false;
-    scene.add(mesh);
-    return mesh;
+  const physicsMaterial = new THREE.MeshBasicMaterial({ color: 0x0b4f8a, wireframe: true, transparent: true, opacity: 0.25 });
+  const vec3 = (array: Float64Array, i: number) => [array[3 * i], array[3 * i + 1], array[3 * i + 2]] as [number, number, number];
+  const shapes: THREE.Mesh[] = [];
+  // Geom 0 : le corps. Geoms 1 à 8 : les ailes, dans l'ordre des bodies 2 à 9.
+  const nodes = Array.from({ length: model.ngeom as number }, (_, i) => {
+    const size = vec3(model.geom_size, i);
+    const node = i === 0
+      ? createBody(Array.from({ length: model.ngeom - 1 }, (_, w) => vec3(model.body_pos, w + 2)))
+      : createWing(2 * size[1], 2 * size[0], model.geom_pos[3 * i + 1] > 0 ? 1 : -1);
+    const shape = new THREE.Mesh(sphere, physicsMaterial);
+    shape.scale.set(...size);
+    shapes.push(shape);
+    node.add(shape);
+    node.matrixAutoUpdate = false;
+    scene.add(node);
+    return node;
   });
   const drawModel = () => {
     const { geom_xpos: p, geom_xmat: m } = data;
-    const s = model.geom_size;
-    meshes.forEach((mesh, i) => {
+    nodes.forEach((node, i) => {
       const [j, k] = [3 * i, 9 * i];
-      const [sx, sy, sz] = [s[j], s[j + 1], s[j + 2]];
-      mesh.matrix.set(
-        m[k] * sx, m[k + 1] * sy, m[k + 2] * sz, p[j],
-        m[k + 3] * sx, m[k + 4] * sy, m[k + 5] * sz, p[j + 1],
-        m[k + 6] * sx, m[k + 7] * sy, m[k + 8] * sz, p[j + 2],
+      node.matrix.set(
+        m[k], m[k + 1], m[k + 2], p[j],
+        m[k + 3], m[k + 4], m[k + 5], p[j + 1],
+        m[k + 6], m[k + 7], m[k + 8], p[j + 2],
         0, 0, 0, 1,
       );
     });
   };
+  const showPhysics = document.querySelector<HTMLInputElement>('#physics')!;
+  const updateShapes = () => shapes.forEach((shape) => (shape.visible = showPhysics.checked));
+  showPhysics.addEventListener('change', updateShapes);
+  updateShapes();
 
   // Portance moyennée sur le dernier cycle complet.
   const cycleSteps = Math.round(1 / (gait.frequency * dt));

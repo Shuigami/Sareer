@@ -3,13 +3,14 @@
 Le dernier désert d'Arrakis, recréé dans le navigateur. Première expérience : une IA apprendra à piloter un
 ornithoptère à ailes battantes. Physique et IA tournent côté client, sans serveur.
 
-**Projet de fan non officiel**, inspiré de l'univers de Dune, sans lien avec ses ayants droit. Aucun visuel, son, logo
-ou modèle 3D tiré des films.
+**Projet de fan non officiel**, inspiré de l'univers de Dune, sans lien avec ses ayants droit. La forme de
+l'ornithoptère s'inspire de près du film *Dune* (2021), mais elle est entièrement modélisée en code ici. Aucun fichier,
+image, son ou logo ne vient des films.
 
 ## État
 
-Banc d'essai : modèle MuJoCo et battement codé à la main. À 12 Hz et ±60°, la portance moyenne vaut 1,38 fois le poids,
-corps fixé comme libre. Sans pilote, l'engin finit par osciller en roulis. Détails et limites : [docs/physics.md](docs/physics.md).
+Banc d'essai : modèle MuJoCo et battement codé à la main. Huit ailes ; à 10 Hz et ±35°, la portance
+moyenne vaut 1,27 fois le poids, corps fixé comme libre. Détails et limites : [docs/physics.md](docs/physics.md).
 L'apprentissage n'a pas commencé.
 
 ## Lancer
