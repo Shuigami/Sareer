@@ -1,7 +1,4 @@
-"""Battement codé à la main. wing_targets suit la même formule que web/src/gait.ts (parité testée).
-
-piloted_targets n'existe pas encore en TypeScript : à porter avec le pilote.
-"""
+"""Battement codé à la main. Mêmes formules que web/src/gait.ts (parité testée)."""
 
 import math
 from pathlib import Path

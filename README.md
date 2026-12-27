@@ -1,6 +1,6 @@
 # Sareer
 
-Le dernier désert d'Arrakis, recréé dans le navigateur. Première expérience : une IA apprendra à piloter un
+Le dernier désert d'Arrakis, recréé dans le navigateur. Première expérience : une IA pilote un
 ornithoptère à ailes battantes. Physique et IA tournent côté client, sans serveur.
 
 **Projet de fan non officiel**, inspiré de l'univers de Dune, sans lien avec ses ayants droit. La forme de
@@ -9,11 +9,10 @@ image, son ou logo ne vient des films.
 
 ## État
 
-Banc d'essai : modèle MuJoCo et battement codé à la main. Huit ailes ; à 10 Hz et ±35°, la portance
-moyenne vaut 1,56 fois le poids, corps fixé comme libre, avec des moteurs limités en couple.
+Sur la page, une politique PPO tient l'engin sur place malgré un départ de travers et du vent, à égalité avec un
+contrôleur classique. Modèle MuJoCo à huit ailes : à 10 Hz et ±35°, la portance moyenne vaut 1,56 fois le poids, avec
+des moteurs limités en couple.
 Détails et limites : [docs/physics.md](docs/physics.md).
-Une politique PPO tient l'engin sur place en simulation Python, à égalité avec un contrôleur classique. Elle n'est pas
-encore sur la page.
 
 ## Lancer
 

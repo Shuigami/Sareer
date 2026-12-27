@@ -368,3 +368,23 @@ Le test `web/tests/policy.test.ts` compare les actions de Python et d'onnxruntim
 Le réseau calcule en simple précision, dont l'arrondi est d'environ 10⁻⁷ : l'écart mesuré n'est que cet arrondi. La
 tolérance laisse un facteur 17 pour un autre processeur ou navigateur. Elle correspond au plus à 10⁻⁵ Hz sur la
 fréquence et à 10⁻⁴ degré sur l'angle d'aile, sans effet physique.
+
+## Vol piloté dans le navigateur
+
+`web/src/flight.ts` reproduit la boucle de `hover_env.py` : mêmes observations, même glissement des commandes, une
+décision toutes les 20 ms. Un vol complet de 12 s avec vent, hors examen, est rejoué par le test et comparé à Python.
+
+| Grandeur | Écart mesuré | Tolérance |
+|---|---|---|
+| Position (m) et quaternion du corps, sur 12 s | 4·10⁻⁸ | 10⁻⁶ |
+
+L'écart vient de l'arrondi en simple précision du réseau. Il ne grandit pas, car le pilote corrige sans cesse. La tolérance
+d'un micromètre laisse un facteur 20 et reste sans effet sur le vol.
+
+**Critère atteint** : les 200 départs des deux examens, volés avec le code web (WASM, sous Node) et jugés par
+`training/hover.py`, donnent 100 sur 100 à chacun, comme en Python. Mesure faite une fois, hors des tests. Sur 40 vols
+au hasard de 60 s, aucun engin perdu ; un seul est sorti brièvement des limites après les 2 premières secondes.
+
+La page tire un départ et un vent au hasard dans les bornes de l'examen « vent ». Elle vérifie position, vitesse,
+inclinaison et cap toutes les 20 ms, mais pas la puissance. « Sur place depuis » repart de zéro à chaque écart.
+Temps réel vérifié sur la machine de dev : 8,0 s simulées en 8,0 s.

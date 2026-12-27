@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
+import loadMujoco from '@mujoco/mujoco';
 import { expect, test } from 'vitest';
+import { Flight, LIMITS } from '../src/flight';
 import { loadPolicy } from '../src/policy';
 
 const models = new URL('../../models/', import.meta.url);
@@ -16,3 +18,26 @@ test('la politique ONNX donne les mêmes actions que Python', async () => {
   console.log(`politique : écart max ${worst.toExponential(1)}`);
   expect(worst).toBeLessThan(1e-5); // tolérance justifiée dans docs/physics.md
 });
+
+test('les limites sont celles de hover.py', () => {
+  for (const [name, value] of Object.entries(LIMITS)) expect(value).toBeCloseTo(reference.limits[name], 12);
+  expect(Object.keys(LIMITS)).toHaveLength(Object.keys(reference.limits).length);
+});
+
+test('un vol piloté de 12 s suit celui de Python', async () => {
+  const mujoco = await loadMujoco();
+  const model = mujoco.MjModel.from_xml_string(readFileSync(new URL('ornithopter.xml', models), 'utf8'));
+  const policy = await loadPolicy(readFileSync(new URL('hover_policy.onnx', models)), undefined);
+  const { start, rows, failures } = reference.flight;
+  const flight = new Flight(mujoco, model, policy, start);
+  let worst = 0;
+  for (const row of rows) {
+    for (let i = 0; i < 80; i++) await flight.step();
+    row.qpos.forEach((x: number, i: number) => { worst = Math.max(worst, Math.abs(x - flight.data.qpos[i])); });
+  }
+  console.log(`vol piloté : écart max ${worst.toExponential(1)}`);
+  expect(failures).toEqual([]);
+  expect(flight.lost).toBe(false);
+  expect(flight.lastMiss).toBeLessThan(LIMITS.RECOVERY);
+  expect(worst).toBeLessThan(1e-6); // tolérance justifiée dans docs/physics.md
+}, 60_000);
