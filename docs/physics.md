@@ -247,7 +247,7 @@ entraîner avec. Avec 95 succès sur 100, le vrai taux de réussite est entre 89
 - **Le critère exige un pilote.** Battement constant, 0 vol réussi sur 300 (8 Hz 40°, 9 Hz 40°, 9 Hz 50°) : l'engin est
   stable, mais s'éloigne toujours trop. Mesure ponctuelle, non versionnée ; un test en rejoue un vol.
 - **La portance suffit** dans le pire vent : à 2 m/s, 10 Hz, ±35° et 50°, 1,14 fois le poids pour 61 W.
-- **Pas encore démontré** : qu'un pilote peut réussir l'examen. Le contrôleur classique servira à le vérifier.
+- **L'examen est faisable** : le contrôleur classique le réussit, voir plus bas.
 - Non couvert : vent horizontal, rafales, bruit des capteurs, retard de commande.
 
 ## Environnement d'entraînement
@@ -287,6 +287,42 @@ sont un choix a priori. Le vol s'arrête à 1,5 m de la cible, à 60° d'inclina
 
 Vitesse : environ 1 200 décisions par seconde sur un cœur et 6 400 sur 8 processus (Ryzen 7 9700X), soit 128 fois
 le temps réel, sans compter l'apprentissage.
+
+## Contrôleur classique de référence
+
+Code : `training/pid.py`, évalué par `uv run exam.py`. Il reçoit les mêmes observations que l'IA et donne les mêmes
+actions : PID d'altitude sur la fréquence et l'amplitude, PID de position qui demande une inclinaison d'au plus 10°, puis
+correcteurs d'inclinaison et de cap. L'angle d'aile reste à 50°.
+
+Les gains ont été choisis sur des vols hors examen. Diviser ou multiplier tous les gains par deux ne change pas la
+réussite (16 vols sur 16). L'examen a été passé avec les gains déjà figés.
+
+**Résultat : 100 vols réussis sur 100.**
+
+| | Médiane | Pire vol | Limite |
+|---|---|---|---|
+| Distance maximale | 0,04 m | 0,10 m | 0,25 m |
+| Vitesse maximale | 0,11 m/s | 0,16 m/s | 0,5 m/s |
+| Puissance moyenne | 36 W | 54 W | 75 W |
+
+**Conséquence : l'examen ne départagera pas l'IA et ce contrôleur.** L'engin est stable de lui-même et les commandes sont
+bien séparées, donc la tâche est facile. L'IA ne pourra faire mieux que sur la précision, la puissance, ou des conditions plus dures.
+
+Hors examen, 16 vols par ligne, mesures ponctuelles non versionnées :
+
+| Condition | Vols réussis |
+|---|---|
+| Vent vertical de 2,5 m/s ; de 3 m/s | 16 ; 0 |
+| Départ penché de 30° ; de 50° | 15 ; 3 |
+| Départ à 0,5 m ; à 1 m | 16 ; 0 |
+| Observations en retard de 40 ms ; de 60 ms | 16 ; 3 |
+| Bruit d'écart-type 0,1 ; 0,3 sur chaque observation | 15 ; 0 |
+| **Vent latéral constant de 1 m/s** | **0** |
+| Rafales latérales d'écart-type 1 m/s, toutes les 0,5 s | 0 |
+
+**Le vent latéral est le point faible.** Les ailes offrent beaucoup de prise : 1 m/s pousse avec 0,4 à 0,5 N, soit 7 à 9°
+d'inclinaison pour tenir. C'est possible, mais ce contrôleur échoue dès 0,5 m/s ; un essai aux gains renforcés tient
+0,5 m/s (8 sur 8), pas 1 m/s. À 2 m/s il faudrait 17 à 20°, au-delà des 15° du critère : aucun pilote ne réussirait.
 
 ## Tolérance du test Python / WASM
 

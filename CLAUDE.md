@@ -11,6 +11,7 @@ Labo web inspiré de Dune, pour un portfolio. Trois expériences, dans l'ordre :
 - `web/` : Vite, TypeScript, Three.js, `@mujoco/mujoco` (WASM officiel). À venir : onnxruntime-web.
 - `web/src/craft.ts` : habillage 3D de l'ornithoptère, purement visuel. La physique ne connaît que les ellipsoïdes.
 - `training/hover_env.py` : environnement Gymnasium (observations, commandes, récompense).
+- `training/pid.py` : contrôleur classique de référence. `training/exam.py` : fait passer l'examen à un pilote.
 - `training/hover.py` : critère de réussite du vol, fixé avant l'entraînement. Ne pas l'assouplir sans accord.
 - `docs/physics.md` : hypothèses physiques, résultats, tolérances.
 - Site 100 % statique : ni backend ni base de données.
@@ -34,6 +35,7 @@ Dans `training/` :
 
 - `uv run pytest`
 - `uv run measure_lift.py` : balayage de portance, écrit `docs/lift_sweep.*`
+- `uv run exam.py` : examen de vol du contrôleur classique, environ 15 s
 - `uv run make_reference.py` : à relancer après tout changement de `models/` ou du battement, puis `pnpm test`
 
 Dans `web/` : `pnpm dev`, `pnpm test`, `pnpm build`.
