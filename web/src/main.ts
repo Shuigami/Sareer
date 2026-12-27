@@ -112,7 +112,7 @@ async function main() {
   showPhysics.addEventListener('change', updateShapes);
   updateShapes();
 
-  const speed = document.querySelector<HTMLSelectElement>('#speed')!;
+  const speed = document.querySelector<HTMLFormElement>('.controls')!.elements.namedItem('speed') as RadioNodeList;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) speed.value = '0';
   const restart = document.querySelector<HTMLButtonElement>('#restart')!;
   let restartAsked = false;
@@ -123,7 +123,15 @@ async function main() {
   const [windSpeed, windFrom] = ['#wind-speed', '#wind-from'].map((id) => document.querySelector<HTMLInputElement>(id)!);
   const [windSpeedText, windFromText] = ['#wind-speed-text', '#wind-from-text'].map((id) => document.querySelector(id)!);
   const SIDES = ['de face', 'de face à droite', 'de droite', 'de dos à droite', 'de dos', 'de dos à gauche', 'de gauche', 'de face à gauche'];
+  // Boussole vue de dessus, l'avant de l'engin en haut : le point est là d'où vient le vent, 30 unités par m/s.
+  const dial = document.querySelector<SVGSVGElement>('#dial')!;
+  const [knob, gust] = ['.knob', '.gust'].map((name) => dial.querySelector(name)!);
+  const RING = 30;
   const drawWind = () => {
+    const force = Number(windSpeed.value) * RING;
+    knob.setAttribute('cy', String(-force));
+    gust.setAttribute('d', `M-7 ${-force}H7L0 0Z`);
+    for (const part of [knob, gust]) part.setAttribute('transform', `rotate(${windFrom.value})`);
     windSpeedText.textContent = `${Number(windSpeed.value).toLocaleString('fr-FR', { minimumFractionDigits: 1 })} m/s`;
     windFromText.textContent = SIDES[(Math.round(Number(windFrom.value) / 45) + 8) % 8];
     windSpeed.setAttribute('aria-valuetext', windSpeedText.textContent);
@@ -149,23 +157,50 @@ async function main() {
     });
     input.disabled = false;
   }
+  const dragWind = (event: PointerEvent) => {
+    const box = dial.getBoundingClientRect();
+    const [x, y] = [(event.clientX - box.left) / box.width - 0.5, (event.clientY - box.top) / box.height - 0.5];
+    windSpeed.value = String((Math.hypot(x, y) * 200) / RING);
+    if (Number(windSpeed.value) > 0) windFrom.value = String(THREE.MathUtils.radToDeg(Math.atan2(x, -y)));
+    windSpeed.dispatchEvent(new Event('input'));
+  };
+  dial.addEventListener('pointerdown', (event) => {
+    dial.setPointerCapture(event.pointerId);
+    dragWind(event);
+  });
+  dial.addEventListener('pointermove', (event) => {
+    if (dial.hasPointerCapture(event.pointerId)) dragWind(event);
+  });
   showFlightWind();
 
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const panel = document.querySelector<HTMLElement>('#panel')!;
+  const header = document.querySelector<HTMLElement>('header')!;
+  const compact = matchMedia('(max-width: 48rem), (max-height: 30rem)');
   const resize = () => {
-    renderer.setSize(view.clientWidth, view.clientHeight);
-    camera.aspect = view.clientWidth / view.clientHeight;
+    const [width, height] = [view.clientWidth, view.clientHeight];
+    renderer.setSize(width, height);
+    // Petit écran : l'engin est centré dans la place laissée par les instruments, en bas ou à droite, et par le titre.
+    const aside = panel.offsetWidth < width;
+    const top = compact.matches && !aside ? header.offsetTop + header.offsetHeight : 0;
+    const freeWidth = compact.matches && aside ? width - panel.offsetWidth : width;
+    const freeHeight = compact.matches && !aside ? Math.max(120, height - top - panel.offsetHeight) : height;
+    camera.aspect = width / height;
     // Champ de 30°, élargi en portrait pour garder l'envergure visible.
-    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(Math.PI / 12) / Math.min(1, camera.aspect / 1.15)));
+    const tan = Math.tan(Math.PI / 12) / Math.min(1, freeWidth / freeHeight / 1.15);
+    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan((tan * height) / freeHeight));
+    camera.setViewOffset(width, height, (width - freeWidth) / 2, (height - freeHeight) / 2 - top, width, height);
     camera.updateProjectionMatrix();
     renderer.render(scene, camera); // changer la taille efface le canvas : sans ça, une image vide s'affiche
   };
-  new ResizeObserver(resize).observe(view);
+  const watchSize = new ResizeObserver(resize);
+  watchSize.observe(view);
+  watchSize.observe(panel);
   resize();
 
   const goal = document.querySelector<HTMLProgressElement>('#goal')!;
   goal.max = LIMITS.HOLD;
-  const [timeText, heldText, status] = ['#time', '#held', '#status'].map((id) => document.querySelector(id)!);
+  const [heldText, status] = ['#held', '#status'].map((id) => document.querySelector(id)!);
   const seconds = (value: number) => `${value.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
   const setText = (element: Element, text: string) => {
     if (element.textContent !== text) element.textContent = text;
@@ -174,7 +209,6 @@ async function main() {
     const { time } = flight.data;
     // Comme à l'examen, les premières secondes servent à rattraper le départ et ne comptent pas.
     const held = Math.max(0, time - Math.max(flight.lastMiss, LIMITS.RECOVERY));
-    setText(timeText, seconds(time));
     setText(heldText, seconds(held));
     goal.value = held;
     setText(status, flight.lost ? 'Engin perdu. Recommence pour lancer un autre vol.'

@@ -5,68 +5,92 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Sareer : une IA pilote un ornithoptère</title>
     <meta name="description" content="Une IA qui a appris seule à voler tient un ornithoptère sur place dans le vent, dans ton navigateur." />
-    <meta name="theme-color" content="#2a231b" />
+    <meta name="theme-color" content="#d8cdb9" />
     <link rel="icon" href="data:," />
     <style>
       :root { --ink: #2a231b; --haze: #d8cdb9; --sand: #e3c08d; --pale: #f3e9d8; --rust: #6b5a45; }
       * { box-sizing: border-box; }
-      body { margin: 0; height: 100dvh; display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden;
+      body { margin: 0; height: 100dvh; overflow: hidden;
         background: var(--haze); color: var(--ink); font: 1rem/1.5 'Archivo Variable', system-ui, sans-serif; }
-      /* Le canvas est hors flux : sinon il empêche la vue de rétrécir. */
-      #view { position: relative; min-width: 0; overflow: hidden; }
+      #view { position: relative; height: 100%; }
       #view canvas { position: absolute; inset: 0; display: block; cursor: grab; }
       #view canvas:active { cursor: grabbing; }
       header { position: absolute; top: clamp(1rem, 3vw, 2.25rem); left: clamp(1rem, 3vw, 2.5rem); right: 1rem; max-width: 27rem; pointer-events: none; }
       h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.25rem); font-weight: 560; font-stretch: 125%; line-height: 1; letter-spacing: -0.02em; }
       header p { margin: 0.75rem 0 0; text-wrap: pretty; }
       header a { color: inherit; font-weight: 560; pointer-events: auto; text-underline-offset: 0.2em; white-space: nowrap; }
-      header a:focus-visible { outline-color: var(--ink); }
 
-      #panel { display: grid; grid-template-columns: minmax(14rem, 22rem) auto 1fr; align-items: end; gap: 1rem clamp(1.5rem, 4vw, 3.5rem);
-        padding: 1.1rem clamp(1rem, 3vw, 2.5rem) 0.9rem; background: var(--ink); color: var(--pale); }
+      /* Les instruments sont posés sur le sable ; seuls les réglages arrêtent la souris. */
+      #panel { position: absolute; inset: auto 0 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end;
+        gap: 1rem 2.5rem; padding: 7rem clamp(1rem, 3vw, 2.5rem) 1rem; pointer-events: none;
+        background: linear-gradient(transparent, #ecd3a8cc 75%); }
       #panel p { margin: 0; }
-      .hold { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
-      #held { font-size: 1.75rem; font-weight: 520; font-stretch: 112%; line-height: 1.1; }
+      .hold { width: min(100%, 23rem); }
+      #held { display: block; font-size: clamp(3.25rem, 8vw, 6.5rem); font-weight: 480; font-stretch: 125%; line-height: 0.95; letter-spacing: -0.045em; }
       strong { font-weight: 560; font-variant-numeric: tabular-nums; }
-      progress { appearance: none; display: block; width: 100%; height: 6px; margin: 0.35rem 0; border: 0; background: var(--rust); }
-      progress::-webkit-progress-bar { background: var(--rust); }
-      progress::-webkit-progress-value { background: var(--sand); }
-      progress::-moz-progress-bar { background: var(--sand); }
+      progress { appearance: none; display: block; width: 100%; height: 3px; margin: 0.9rem 0 0.6rem; border: 0; background: #2a231b40; }
+      progress::-webkit-progress-bar { background: #2a231b40; }
+      progress::-webkit-progress-value { background: var(--ink); }
+      progress::-moz-progress-bar { background: var(--ink); }
       #status { min-height: 1.5em; }
-      .flight { white-space: nowrap; }
-      .wind { display: grid; grid-template-columns: auto minmax(7rem, 12rem) 8.5rem; align-items: center; column-gap: 0.9rem; }
-      .wind label { min-height: 2.25rem; }
-      .controls { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.75rem 1.25rem; }
-      label { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.5rem; }
-      select, button { min-height: 2.5rem; font: inherit; border-radius: 3px; padding: 0.3rem 0.75rem; }
-      select { color: inherit; background: var(--ink); border: 1px solid #a08a6c; }
-      button { color: var(--ink); background: var(--sand); border: 0; padding-inline: 1.1rem; font-weight: 560; cursor: pointer; }
-      button:hover { background: var(--pale); }
+
+      .wind { justify-self: end; display: flex; align-items: center; gap: 1.25rem; text-align: right; }
+      .wind strong { display: block; }
+      #wind-speed-text { font-size: 1.75rem; font-weight: 520; font-stretch: 112%; line-height: 1.2; }
+      .hint { font-size: 0.875rem; }
+      #dial { display: block; width: 12rem; border-radius: 50%; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+      #dial:active { cursor: grabbing; }
+      #dial .ring { fill: none; stroke: var(--ink); stroke-opacity: 0.35; }
+      #dial .disc { fill: #f3e9d859; }
+      #dial .trained { stroke-opacity: 1; stroke-width: 1.5; }
+      #dial text { font-size: 11px; fill: var(--ink); text-anchor: middle; }
+      #dial .craft { stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+      #dial .gust { fill: var(--rust); fill-opacity: 0.55; }
+      #dial .knob { fill: var(--ink); stroke: var(--pale); stroke-width: 2; }
+      /* Les vrais curseurs restent là pour le clavier et les lecteurs d'écran. */
+      .wind input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+      .wind:has(input:focus-visible) #dial { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+      .controls { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.75rem; }
+      fieldset { display: flex; margin: 0; padding: 0; border: 0; }
+      .controls label { position: relative; pointer-events: auto; cursor: pointer; }
+      .controls input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+      .controls span, button { display: grid; place-items: center; min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--ink); white-space: nowrap; }
+      .controls label + label span { border-left: 0; }
+      .controls label:first-of-type span { border-radius: 1.4rem 0 0 1.4rem; }
+      .controls label:last-of-type span { border-radius: 0 1.4rem 1.4rem 0; }
+      .controls > label span.alone, button { border-radius: 1.4rem; }
+      .controls label:hover span { background: #2a231b1f; }
+      .controls input:checked + span, button { background: var(--ink); color: var(--pale); }
+      .controls input:focus-visible + span, :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+      button { font: inherit; font-weight: 560; cursor: pointer; pointer-events: auto; }
+      button:hover { background: #4a3d2f; }
       button:disabled { opacity: 0.5; cursor: default; }
-      input { margin: 0; accent-color: var(--sand); }
-      input[type='checkbox'] { width: 1.1rem; height: 1.1rem; }
-      input[type='range'] { width: 100%; height: 2.25rem; cursor: pointer; }
-      :focus-visible { outline: 2px solid var(--pale); outline-offset: 3px; }
+      footer { margin-left: auto; font-size: 0.8125rem; }
       #notice, #error { grid-column: 1 / -1; }
       #notice:empty, #error:empty { display: none; }
-      footer { grid-column: 1 / -1; font-size: 0.8125rem; color: #cbbca4; }
+      .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-      @media (max-width: 76rem) {
-        #panel { grid-template-columns: 1fr auto; }
-        .controls { grid-column: 1 / -1; justify-content: flex-start; }
-      }
-      @media (max-width: 34rem) {
+      /* Mêmes conditions que `compact` dans main.ts, qui recentre l'engin dans la place restante. */
+      @media (max-width: 48rem), (max-height: 30rem) {
         body { font-size: 0.9375rem; }
-        #panel { grid-template-columns: 1fr; gap: 0.75rem; }
-        .wind { grid-template-columns: auto 1fr 8.5rem; }
+        #panel { gap: 0.75rem 1rem; padding: 2.5rem 1rem 0.75rem; }
+        #held { font-size: 3rem; }
+        #wind-speed-text { font-size: 1.125rem; }
+        .wind { flex-direction: column-reverse; gap: 0.25rem; text-align: center; }
+        .hint { display: none; }
+        #dial { width: 8.5rem; }
+        #dial text { display: none; }
+        .controls { gap: 0.5rem; }
+        fieldset { order: 1; }
+        footer { order: 2; }
+        .controls span, button { padding: 0 0.7rem; }
+        footer { margin: 0; font-size: 0.75rem; }
       }
-      /* Téléphone à l'horizontale : le bandeau passe sur le côté. */
-      @media (max-height: 30rem) and (orientation: landscape) {
-        body { grid-template: minmax(0, 1fr) / minmax(0, 1fr) 19rem; font-size: 0.9375rem; }
-        #panel { grid-template-columns: 1fr; align-content: start; gap: 0.6rem; overflow-y: auto; padding: 0.9rem 1.1rem; }
-        .wind { grid-template-columns: auto 1fr auto; column-gap: 0.6rem; }
-        .wind label { min-height: 2rem; }
-        .controls { gap: 0.4rem 1rem; }
+      @media (max-height: 30rem) {
+        #panel { inset: 0 0 0 auto; width: 25rem; align-content: safe end; overflow-y: auto; pointer-events: auto; padding: 0.75rem 1rem 0.75rem 3rem;
+          background: linear-gradient(90deg, transparent, #ecd3a8cc 25%); }
+        #dial { width: 7rem; }
         header p { font-size: 0; } /* ne garde que le lien */
         header a { font-size: 0.9375rem; }
       }
@@ -81,34 +105,43 @@
       </header>
     </main>
     <section id="panel" aria-label="Vol en cours">
-      <div>
-        <p class="hold"><label for="goal">Sur place depuis</label> <strong id="held">0,0 s</strong></p>
+      <div class="hold">
+        <label for="goal">Sur place depuis</label>
+        <strong id="held">0,0 s</strong>
         <progress id="goal" value="0" max="10"></progress>
-        <div class="hold"><p id="status" role="status">Chargement de la simulation…</p> <p class="flight">Vol : <strong id="time">0,0 s</strong></p></div>
+        <p id="status" role="status">Chargement de la simulation…</p>
       </div>
       <div class="wind">
-        <label for="wind-speed">Vent</label>
-        <input type="range" id="wind-speed" min="0" max="3" step="0.1" value="0" disabled />
-        <strong id="wind-speed-text">0,0 m/s</strong>
-        <label for="wind-from">Direction</label>
-        <input type="range" id="wind-from" min="-180" max="180" step="5" value="0" disabled />
-        <strong id="wind-from-text">de face</strong>
-      </div>
-      <div class="controls">
-        <label><input type="checkbox" id="physics" /> Formes simulées</label>
-        <label>Vitesse
-          <select id="speed">
-            <option value="1" selected>temps réel</option>
-            <option value="0.1">ralenti ×10</option>
-            <option value="0.03">ralenti ×33</option>
-            <option value="0">pause</option>
-          </select>
-        </label>
-        <button id="restart" type="button" disabled>Recommencer</button>
+        <div>
+          <span>Vent</span>
+          <strong id="wind-speed-text">0,0 m/s</strong>
+          <span id="wind-from-text">de face</span>
+          <p class="hint">Tire le point pour le changer.</p>
+        </div>
+        <svg id="dial" viewBox="-100 -100 200 200" aria-hidden="true">
+          <circle class="disc" r="97" />
+          <circle class="ring trained" r="30" /><circle class="ring" r="60" /><circle class="ring" r="90" />
+          <text y="43">1</text><text y="87">3 m/s</text>
+          <g class="craft"><path d="M0 -10V12" stroke-width="4" /><path d="M0 -4L-13 -9"/><path d="M0 -2L-13 -3"/><path d="M0 1L-13 3"/><path d="M0 3L-13 9"/><path d="M0 -4L13 -9"/><path d="M0 -2L13 -3"/><path d="M0 1L13 3"/><path d="M0 3L13 9"/></g>
+          <path class="gust" /><circle class="knob" r="8" />
+        </svg>
+        <input type="range" id="wind-speed" aria-label="Force du vent" min="0" max="3" step="0.1" value="0" disabled />
+        <input type="range" id="wind-from" aria-label="Direction du vent" min="-180" max="180" step="5" value="0" disabled />
       </div>
       <p id="notice" role="status"></p>
       <p id="error" role="alert"></p>
-      <footer>Projet de fan non officiel, inspiré de l'univers de Dune, sans lien avec ses ayants droit.</footer>
+      <form class="controls">
+        <button id="restart" type="button" disabled>Nouveau vol</button>
+        <fieldset>
+          <legend class="hidden">Vitesse</legend>
+          <label><input type="radio" name="speed" value="0" /><span>Pause</span></label>
+          <label><input type="radio" name="speed" value="0.03" /><span>Ralenti ×33</span></label>
+          <label><input type="radio" name="speed" value="0.1" aria-label="Ralenti ×10" /><span>×10</span></label>
+          <label><input type="radio" name="speed" value="1" checked /><span>Temps réel</span></label>
+        </fieldset>
+        <label><input type="checkbox" id="physics" /><span class="alone">Formes simulées</span></label>
+        <footer>Projet de fan non officiel, inspiré de l'univers de Dune, sans lien avec ses ayants droit.</footer>
+      </form>
     </section>
     <script type="module" src="/src/main.ts"></script>
   </body>
