@@ -1,16 +1,16 @@
 import loadMujoco from '@mujoco/mujoco';
 import wasmUrl from '@mujoco/mujoco/mujoco.wasm?url';
 import ortWasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
+import '@fontsource-variable/archivo/wdth.css';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import modelXml from '../../models/ornithopter.xml?raw';
 import policyUrl from '../../models/hover_policy.onnx?url';
 import { createBody, createWing } from './craft';
+import { createDust, createFog, createGround, createSky, GROUND } from './desert';
 import { Flight, LIMITS, randomStart } from './flight';
 import { loadPolicy } from './policy';
 
-const SAND = 0xd9a066;
-const SKY = 0xf0d3a8;
 const WING_CHORD = 0.06; // m, corde maximale du contour, voir docs/physics.md
 
 async function main() {
@@ -28,41 +28,39 @@ async function main() {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.shadowMap.enabled = true;
   const view = document.querySelector('#view')!;
-  view.append(renderer.domElement);
+  renderer.domElement.setAttribute('role', 'img');
+  renderer.domElement.setAttribute('aria-label', 'Ornithoptère à huit ailes battantes, en vol au-dessus des dunes');
+  view.prepend(renderer.domElement); // sous le titre
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(SKY);
-  scene.fog = new THREE.Fog(SKY, 3, 9);
-  const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 50);
+  scene.fog = createFog();
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 150);
   camera.up.set(0, 0, 1); // MuJoCo : z vers le haut
-  camera.position.set(1.35, 0.95, 0.45);
+  camera.position.set(1.95, 1.2, 0.3);
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.minDistance = 0.4;
-  controls.maxDistance = 4;
-  controls.maxPolarAngle = Math.PI * 0.6;
+  controls.target.z = -0.13;
+  controls.enableDamping = true;
+  controls.enablePan = false;
+  controls.minDistance = 0.6;
+  controls.maxDistance = 3.4; // avant les premières dunes
+  controls.maxPolarAngle = Math.PI * 0.53; // reste au-dessus du sable
 
-  // Ciel, horizon et sable en dégradé : éclairage ambiant et reflets du vitrage.
-  const dome = new THREE.SphereGeometry(10, 32, 32);
-  const [zenith, horizon, sand] = [new THREE.Color(0xa9bccb), new THREE.Color(0xfff0d6), new THREE.Color(SAND).multiplyScalar(0.7)];
-  const heights = dome.getAttribute('position');
-  dome.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: heights.count }, (_, i) => {
-    const z = heights.getZ(i) / 10;
-    return (z > 0 ? horizon.clone().lerp(zenith, Math.sqrt(z)) : sand).toArray();
-  }).flat(), 3));
-  const skyScene = new THREE.Scene().add(new THREE.Mesh(dome, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
   const environment = new THREE.PMREMGenerator(renderer);
-  scene.environment = environment.fromScene(skyScene, 0.01).texture;
+  scene.environment = environment.fromScene(new THREE.Scene().add(createSky()), 0.01).texture;
   environment.dispose();
-  const sun = new THREE.DirectionalLight(0xffecd0, 2.6);
-  sun.position.set(0.8, 1.4, 2);
+  const dust = createDust();
+  scene.add(createSky(), createGround(renderer.capabilities.getMaxAnisotropy()), dust.lines);
+
+  // Soleil bas et de côté : il creuse les rides et étire l'ombre sur le sable.
+  const sun = new THREE.DirectionalLight(0xffe2b8, 3.4);
+  const toSun = new THREE.Vector3(0.1, 1.1, 1.15).normalize();
+  sun.target.position.copy(toSun).multiplyScalar(GROUND / toSun.z / 2); // entre l'engin et son ombre
+  sun.position.copy(sun.target.position).addScaledVector(toSun, 3);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.normalBias = 0.002;
-  Object.assign(sun.shadow.camera, { left: -0.9, right: 0.9, top: 0.9, bottom: -0.9, far: 5 });
-  scene.add(sun);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: SAND, roughness: 1, envMapIntensity: 0.45 }));
-  ground.position.z = -0.4;
-  ground.receiveShadow = true;
-  scene.add(ground);
+  sun.shadow.radius = 3;
+  Object.assign(sun.shadow.camera, { left: -1, right: 1, top: 1, bottom: -1, far: 6 });
+  scene.add(sun, sun.target);
 
   // Chaque geom physique porte son habillage et, au choix, l'ellipsoïde réellement simulé.
   const sphere = new THREE.SphereGeometry(1, 48, 24);
@@ -114,13 +112,15 @@ async function main() {
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(view.clientWidth, view.clientHeight);
     camera.aspect = view.clientWidth / view.clientHeight;
-    // Au moins 40° de champ horizontal, pour garder l'envergure visible en portrait.
-    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(Math.PI / 9) / Math.min(1, camera.aspect)));
+    // Champ de 30°, élargi en portrait pour garder l'envergure visible.
+    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(Math.PI / 12) / Math.min(1, camera.aspect / 1.15)));
     camera.updateProjectionMatrix();
   };
-  addEventListener('resize', resize);
+  new ResizeObserver(resize).observe(view);
   resize();
 
+  const goal = document.querySelector<HTMLProgressElement>('#goal')!;
+  goal.max = LIMITS.HOLD;
   const [timeText, heldText, windText, status] = ['#time', '#held', '#wind', '#status'].map((id) => document.querySelector(id)!);
   const seconds = (value: number) => `${value.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
   const setText = (element: Element, text: string) => {
@@ -132,9 +132,12 @@ async function main() {
     const held = Math.max(0, time - Math.max(flight.lastMiss, LIMITS.RECOVERY));
     setText(timeText, seconds(time));
     setText(heldText, seconds(held));
+    goal.value = held;
     const wind = Math.hypot(model.opt.wind[0], model.opt.wind[1]);
     setText(windText, `${wind.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m/s`);
-    setText(status, flight.lost ? 'Engin perdu.' : held >= LIMITS.HOLD ? `Objectif atteint : ${LIMITS.HOLD} s sur place.` : '');
+    setText(status, flight.lost ? 'Engin perdu. Recommence pour lancer un autre vol.'
+      : held >= LIMITS.HOLD ? 'Objectif atteint, l\'IA tient toujours.'
+        : time < LIMITS.RECOVERY ? 'L\'IA rattrape son départ.' : `Objectif : ${LIMITS.HOLD} s sans dériver.`);
   };
 
   let last = performance.now();
@@ -147,9 +150,11 @@ async function main() {
       pending = 0;
     }
     // Plafond à 50 ms : après un onglet en arrière-plan, on ne rattrape pas le retard.
-    pending += (Math.min(Math.max(now - last, 0), 50) / 1000) * Number(speed.value);
+    const elapsed = (Math.min(Math.max(now - last, 0), 50) / 1000) * Number(speed.value);
+    pending += elapsed;
     last = now;
     for (; pending >= dt; pending -= dt) if (!flight.lost) await flight.step();
+    dust.update(model.opt.wind, elapsed);
     drawModel();
     drawHud();
     controls.update();
@@ -168,6 +173,7 @@ async function main() {
 
 function showError(error: unknown) {
   console.error(error);
+  document.querySelector('#status')!.textContent = '';
   document.querySelector('#error')!.textContent = `Impossible de lancer la simulation : ${error instanceof Error ? error.message : error}`;
 }
 

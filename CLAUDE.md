@@ -10,6 +10,7 @@ Labo web inspiré de Dune, pour un portfolio. Trois expériences, dans l'ordre :
 - `training/` : Python 3.12 (uv), MuJoCo. Gymnasium, Stable-Baselines3 (PPO), export ONNX.
 - `web/` : Vite, TypeScript, Three.js, `@mujoco/mujoco` (WASM officiel), onnxruntime-web.
 - `web/src/craft.ts` : habillage 3D de l'ornithoptère, purement visuel. La physique ne connaît que les ellipsoïdes.
+- `web/src/desert.ts` : décor (ciel, dunes, grains qui suivent le vent simulé), purement visuel.
 - `web/src/flight.ts` : vol libre piloté, copie de `hover_env.py` et des limites de `hover.py` (parité testée).
 - `training/hover_env.py` : environnement Gymnasium (observations, commandes, récompense).
 - `training/pid.py` : contrôleur classique de référence. `training/exam.py` : fait passer l'examen à un pilote.
