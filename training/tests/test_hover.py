@@ -56,15 +56,16 @@ def test_recovery_is_not_judged_but_the_flight_must_be_complete():
     assert hover.failures(time, qpos, qvel, power) == ["simulation instable"]
 
 
-def test_exam_is_reproducible_and_within_bounds():
+@pytest.mark.parametrize("exam", hover.EXAMS)
+def test_exam_is_reproducible_and_within_bounds(exam):
     model = mujoco.MjModel.from_xml_path(str(MODEL_PATH))
 
     def draw():
         states = []
-        for rng in hover.exam_rngs():
+        for rng in hover.exam_rngs(exam):
             data = mujoco.MjData(model)
-            hover.randomize(model, data, rng)
-            states.append([*data.qpos[:7], *data.qvel[:6], model.opt.wind[2]])
+            hover.randomize(model, data, rng, hover.EXAMS[exam][1])
+            states.append([*data.qpos[:7], *data.qvel[:6], model.opt.wind[2], *model.opt.wind[:2]])
         return np.array(states)
 
     states = draw()
@@ -73,6 +74,9 @@ def test_exam_is_reproducible_and_within_bounds():
     assert np.abs(states[:, :3]).max() <= hover.START_POSITION
     assert (2 * np.arccos(states[:, 3])).max() <= hover.START_TILT + 1e-9
     assert states[:, 13].min() >= -hover.MAX_DOWNWASH and states[:, 13].max() <= 0
+    side_wind = np.linalg.norm(states[:, 14:], axis=1)
+    assert side_wind.max() <= hover.EXAMS[exam][1]
+    assert exam == "calme" or side_wind.max() > 0.9
 
 
 def test_no_pilot_fails():

@@ -241,14 +241,20 @@ limites pendant la tenue fait échouer le vol.
 État initial, tiré uniformément : ±0,1 m et ±0,3 m/s par axe, inclinaison de 0 à 10° dans une direction quelconque, ±1 rad/s par axe.
 Un vent vertical vers le bas, de 0 à 2 m/s, constant pendant le vol, représente le souffle induit et son incertitude.
 
-**Examen : 100 vols, toujours les mêmes, dont 95 réussis au moins.** Leur graine (2026) est réservée : ne jamais
-entraîner avec. Avec 95 succès sur 100, le vrai taux de réussite est entre 89 et 98 % environ (intervalle à 95 %).
+**Deux examens de 100 vols, toujours les mêmes, dont 95 réussis au moins à chacun** :
+
+- « calme » : sans vent latéral ;
+- « vent » : en plus, un vent horizontal constant de 0 à 1 m/s, de direction quelconque. Ajouté après que le contrôleur
+  classique a réussi l'examen calme à 100 %, et avant tout entraînement de l'IA. Au-delà d'environ 1,5 m/s, l'inclinaison
+  permise ne suffirait plus.
+
+Leurs graines (2026, 2027) sont réservées : ne jamais entraîner avec. Avec 95 succès sur 100, le vrai taux de réussite est entre 89 et 98 % environ (intervalle à 95 %).
 
 - **Le critère exige un pilote.** Battement constant, 0 vol réussi sur 300 (8 Hz 40°, 9 Hz 40°, 9 Hz 50°) : l'engin est
   stable, mais s'éloigne toujours trop. Mesure ponctuelle, non versionnée ; un test en rejoue un vol.
 - **La portance suffit** dans le pire vent : à 2 m/s, 10 Hz, ±35° et 50°, 1,14 fois le poids pour 61 W.
-- **L'examen est faisable** : le contrôleur classique le réussit, voir plus bas.
-- Non couvert : vent horizontal, rafales, bruit des capteurs, retard de commande.
+- **Les examens sont faisables** : le contrôleur classique les réussit, voir plus bas.
+- Non couvert : rafales, bruit des capteurs, retard de commande.
 
 ## Environnement d'entraînement
 
@@ -291,38 +297,44 @@ le temps réel, sans compter l'apprentissage.
 ## Contrôleur classique de référence
 
 Code : `training/pid.py`, évalué par `uv run exam.py`. Il reçoit les mêmes observations que l'IA et donne les mêmes
-actions : PID d'altitude sur la fréquence et l'amplitude, PID de position qui demande une inclinaison d'au plus 10°, puis
-correcteurs d'inclinaison et de cap. L'angle d'aile reste à 50°.
+actions : PID d'altitude sur la fréquence et l'amplitude, PID de position qui demande une inclinaison, puis correcteurs
+d'inclinaison et de cap. L'angle d'aile reste à 50°.
 
-Les gains ont été choisis sur des vols hors examen. Diviser ou multiplier tous les gains par deux ne change pas la
-réussite (16 vols sur 16). L'examen a été passé avec les gains déjà figés.
+Une première version, réglée sans vent latéral, réussissait 100 vols sur 100 à l'examen calme mais échouait dès 0,5 m/s
+de vent latéral. Les gains ont été cherchés de nouveau avec ce vent : 120 réglages au hasard, triés sur des vols hors
+examen, puis figés. Marge : les multiplier tous par 0,7 ne change rien (32 vols sur 32), par 1,4 donne 28 sur 32.
 
-**Résultat : 100 vols réussis sur 100.**
+**Le vent latéral est la principale difficulté.** Les ailes offrent beaucoup de prise : 1 m/s pousse avec 0,4 à 0,5 N,
+soit 7 à 9° d'inclinaison pour tenir. À 2 m/s il faudrait 17 à 20°, au-delà des 15° du critère.
 
-| | Médiane | Pire vol | Limite |
+## Politique apprise (PPO)
+
+Code : `training/train.py`, configuration `training/ppo.json`. Réseau de deux couches de 64 neurones, environ 6 000
+paramètres, 3 millions de décisions, vent latéral de 0 à 1 m/s. Environ 14 minutes par graine (Ryzen 7 9700X).
+Les politiques sont dans `training/runs/`, hors de git.
+
+Vols réussis sur 100, 95 exigés :
+
+| Pilote | Examen calme | Examen vent |
+|---|---|---|
+| Contrôleur classique | 99 | 98 |
+| PPO, graine 0 | 99 | 98 |
+| PPO, graine 1 | 100 | 96 |
+| PPO, graine 2 | 100 | 100 |
+
+| Examen vent | Distance max, médiane | Distance max, pire vol | Puissance médiane |
 |---|---|---|---|
-| Distance maximale | 0,04 m | 0,10 m | 0,25 m |
-| Vitesse maximale | 0,11 m/s | 0,16 m/s | 0,5 m/s |
-| Puissance moyenne | 36 W | 54 W | 75 W |
+| Contrôleur classique | 0,05 m | 0,12 m | 39 W |
+| PPO, trois graines | 0,03 à 0,05 m | 0,07 à 0,12 m | 39 W |
 
-**Conséquence : l'examen ne départagera pas l'IA et ce contrôleur.** L'engin est stable de lui-même et les commandes sont
-bien séparées, donc la tâche est facile. L'IA ne pourra faire mieux que sur la précision, la puissance, ou des conditions plus dures.
+**L'IA fait jeu égal avec le contrôleur classique, pas mieux** : sur 100 vols, un écart de 2 à 4 n'est pas
+significatif. Son intérêt est d'avoir appris sans qu'on lui donne de règle de pilotage.
 
-Hors examen, 16 vols par ligne, mesures ponctuelles non versionnées :
-
-| Condition | Vols réussis |
-|---|---|
-| Vent vertical de 2,5 m/s ; de 3 m/s | 16 ; 0 |
-| Départ penché de 30° ; de 50° | 15 ; 3 |
-| Départ à 0,5 m ; à 1 m | 16 ; 0 |
-| Observations en retard de 40 ms ; de 60 ms | 16 ; 3 |
-| Bruit d'écart-type 0,1 ; 0,3 sur chaque observation | 15 ; 0 |
-| **Vent latéral constant de 1 m/s** | **0** |
-| Rafales latérales d'écart-type 1 m/s, toutes les 0,5 s | 0 |
-
-**Le vent latéral est le point faible.** Les ailes offrent beaucoup de prise : 1 m/s pousse avec 0,4 à 0,5 N, soit 7 à 9°
-d'inclinaison pour tenir. C'est possible, mais ce contrôleur échoue dès 0,5 m/s ; un essai aux gains renforcés tient
-0,5 m/s (8 sur 8), pas 1 m/s. À 2 m/s il faudrait 17 à 20°, au-delà des 15° du critère : aucun pilote ne réussirait.
+**C'est la deuxième tentative.** La première (vols d'entraînement de 12 s, pas d'apprentissage constant) était reçue à
+l'examen calme (96, 97, 98) et recalée à l'examen vent (85, 91, 90). Sur des vols hors examen, presque tous les échecs
+arrivaient entre 2,0 et 2,4 s : la politique finissait son rattrapage trop tard. Les vols d'entraînement ont été raccourcis
+à 4 s, pour voir trois fois plus de départs, et le pas d'apprentissage décroît jusqu'à zéro. Le changement a été validé hors
+examen (391 vols sur 400, contre 392 pour le contrôleur classique), puis figé avant l'examen. Critère inchangé.
 
 ## Tolérance du test Python / WASM
 

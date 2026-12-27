@@ -23,12 +23,15 @@ START_TILT = math.radians(10)
 START_SPIN = 1.0  # rad/s, par axe
 MAX_DOWNWASH = 2.0  # m/s, vent vertical vers le bas, constant pendant un vol
 
-EXAM_SEED = 2026  # réservée à l'examen : ne jamais entraîner avec
+MAX_SIDE_WIND = 1.0  # m/s, vent horizontal de l'examen « vent », constant pendant un vol
+
+# Nom de l'examen : (graine, vent horizontal max). Graines réservées : ne jamais entraîner avec.
+EXAMS = {"calme": (2026, 0.0), "vent": (2027, MAX_SIDE_WIND)}
 EXAM_FLIGHTS = 100
 REQUIRED_SUCCESSES = 95
 
 
-def randomize(model: mujoco.MjModel, data: mujoco.MjData, rng: np.random.Generator) -> None:
+def randomize(model: mujoco.MjModel, data: mujoco.MjData, rng: np.random.Generator, side_wind: float = 0.0) -> None:
     """Tire l'état initial du corps et le vent. Libère le corps ; ne touche pas aux ailes."""
     data.eq_active[0] = 0
     data.qpos[:3] = rng.uniform(-START_POSITION, START_POSITION, 3)
@@ -38,11 +41,14 @@ def randomize(model: mujoco.MjModel, data: mujoco.MjData, rng: np.random.Generat
     data.qvel[:3] = rng.uniform(-START_VELOCITY, START_VELOCITY, 3)
     data.qvel[3:6] = rng.uniform(-START_SPIN, START_SPIN, 3)
     model.opt.wind[:] = 0, 0, -rng.uniform(0, MAX_DOWNWASH)
+    if side_wind:
+        speed, toward = rng.uniform(0, side_wind), rng.uniform(0, 2 * math.pi)
+        model.opt.wind[:2] = speed * math.cos(toward), speed * math.sin(toward)
 
 
-def exam_rngs() -> list[np.random.Generator]:
+def exam_rngs(exam: str = "calme") -> list[np.random.Generator]:
     """Un générateur par vol : les 100 vols sont toujours les mêmes, dans n'importe quel ordre."""
-    return [np.random.default_rng([EXAM_SEED, i]) for i in range(EXAM_FLIGHTS)]
+    return [np.random.default_rng([EXAMS[exam][0], i]) for i in range(EXAM_FLIGHTS)]
 
 
 def failures(time: np.ndarray, qpos: np.ndarray, qvel: np.ndarray, power: np.ndarray) -> list[str]:

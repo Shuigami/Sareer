@@ -12,7 +12,8 @@ image, son ou logo ne vient des films.
 Banc d'essai : modèle MuJoCo et battement codé à la main. Huit ailes ; à 10 Hz et ±35°, la portance
 moyenne vaut 1,56 fois le poids, corps fixé comme libre, avec des moteurs limités en couple.
 Détails et limites : [docs/physics.md](docs/physics.md).
-L'apprentissage n'a pas commencé.
+Une politique PPO tient l'engin sur place en simulation Python, à égalité avec un contrôleur classique. Elle n'est pas
+encore sur la page.
 
 ## Lancer
 

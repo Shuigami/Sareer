@@ -11,11 +11,11 @@ WING_ANGLE = 0.5  # action : 50°, le plus robuste au souffle
 
 class Pid:
     # Réglés sur des vols hors examen, voir docs/physics.md.
-    lift = dict(kp=4.0, ki=2.0, kd=2.0)  # action par m, m·s, m/s
-    move = dict(kp=2.0, ki=0.3, kd=2.0)  # m/s² par m, m·s, m/s
-    tilt = dict(kp=2.0, kd=0.3)  # action par rad, rad/s
+    lift = dict(kp=9.0, ki=6.0, kd=1.8)  # action par m, m·s, m/s
+    move = dict(kp=16.0, ki=6.0, kd=4.0)  # m/s² par m, m·s, m/s
+    tilt = dict(kp=1.6, kd=0.16)  # action par rad, rad/s
     heading = dict(kp=1.0, kd=0.5)
-    max_tilt = 0.17  # rad, inclinaison demandée au plus
+    max_tilt = 0.38  # rad, inclinaison demandée au plus
 
     def __init__(self):
         self.integral = np.zeros(3)

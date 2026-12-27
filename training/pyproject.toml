@@ -9,6 +9,7 @@ dependencies = [
     "matplotlib",
     "mujoco==4.2.0",
     "numpy",
+    "stable-baselines3==2.9.2",
 ]
 
 [dependency-groups]
