@@ -192,11 +192,10 @@ export function createBody(shoulders: Vec3[]): THREE.Group {
     machine.push(new THREE.IcosahedronGeometry(0.0165, 3).translate(x, y, z));
   }
 
-  // Trois paires de pattes : hanche, cuisse blindée, tibia et vérin, long patin crampon.
+  // Deux pattes à l'avant et, sur le même principe, les deux petits bras qui stabilisent la rampe arrière.
   const legs: { hip: Vec3; knee: Vec3; ankle: Vec3; heel: Vec3; toe: Vec3; width: number }[] = [
     { hip: [0.1, 0.018, -0.062], knee: [0.16, 0.058, -0.07], ankle: [0.2, 0.074, -0.101], heel: [0.172, 0.07, -0.111], toe: [0.262, 0.084, -0.115], width: 0.02 },
-    { hip: [0.015, 0.02, -0.058], knee: [0.01, 0.07, -0.066], ankle: [0, 0.084, -0.102], heel: [0.026, 0.085, -0.112], toe: [-0.034, 0.085, -0.114], width: 0.022 },
-    { hip: [-0.055, 0.018, -0.048], knee: [-0.125, 0.05, -0.071], ankle: [-0.172, 0.063, -0.1], heel: [-0.14, 0.058, -0.111], toe: [-0.245, 0.074, -0.115], width: 0.026 },
+    { hip: [-0.11, 0.02, -0.08], knee: [-0.075, 0.045, -0.084], ankle: [-0.045, 0.056, -0.103], heel: [-0.062, 0.053, -0.111], toe: [-0.008, 0.063, -0.114], width: 0.013 },
   ];
   for (const side of [1, -1]) {
     for (const { hip, knee, ankle, heel, toe, width } of legs) {
@@ -206,7 +205,7 @@ export function createBody(shoulders: Vec3[]): THREE.Group {
       machine.push(beam(h, k, [width * 0.7, 0.014], [width * 0.6, 0.012]), beam(k, a, [width * 0.55, 0.013], [width * 0.45, 0.01]));
       machine.push(new THREE.IcosahedronGeometry(width * 0.42, 1).translate(...k), new THREE.IcosahedronGeometry(width * 0.36, 1).translate(...a));
       // Vérins de part et d'autre du genou.
-      for (const dx of [0.007, -0.007]) machine.push(strut(shift(mid(h, k, 0.35), dx, -0.006), shift(mid(k, a, 0.7), dx, -0.003), 0.0024, 0.0018, 6));
+      for (const dx of [0.35 * width, -0.35 * width]) machine.push(strut(shift(mid(h, k, 0.35), dx, -0.006), shift(mid(k, a, 0.7), dx, -0.003), 0.12 * width, 0.09 * width, 6));
       // Blindages, puis patin effilé et ses crampons.
       hull.push(beam(shift(mid(h, k, 0.15), 0, 0.006), shift(mid(h, k, 0.95), 0, 0.007), [width, 0.007], [width * 0.8, 0.006]));
       hull.push(beam(shift(mid(k, a, 0.12), 0, 0.007), shift(mid(k, a, 0.8), 0, 0.007), [width * 0.8, 0.006], [width * 0.6, 0.005]));
@@ -214,6 +213,25 @@ export function createBody(shoulders: Vec3[]): THREE.Group {
       for (const n of [0.1, 0.3, 0.5, 0.7]) machine.push(box([0.005, width * 1.05, 0.005], shift(mid(b, t, n), 0, -0.006)));
     }
   }
+  // Rampe arrière centrale : panneau large, bout biseauté, rebords, barreaux et vérins.
+  const [hinge, bend, tip]: Vec3[] = [[-0.04, 0, -0.052], [-0.175, 0, -0.1], [-0.232, 0, -0.114]];
+  hull.push(beam(hinge, bend, [0.046, 0.013], [0.04, 0.013]), beam(bend, tip, [0.04, 0.013], [0.026, 0.004]));
+  machine.push(strut([-0.045, -0.027, -0.05], [-0.045, 0.027, -0.05], 0.009, 0.009, 12));
+  for (let n = 0; n < 7; n++) {
+    const [x, , z] = new THREE.Vector3(...hinge).lerp(new THREE.Vector3(...bend), 0.42 + 0.085 * n).toArray();
+    machine.push(beam([x, -0.015, z + 0.0075], [x, 0.015, z + 0.0075], [0.004, 0.004], [0.004, 0.004]));
+  }
+  for (const side of [1, -1]) {
+    hull.push(beam([-0.06, side * 0.023, -0.056], [-0.18, side * 0.02, -0.098], [0.005, 0.02], [0.004, 0.012]));
+    machine.push(strut([-0.115, side * 0.01, -0.03], [-0.135, side * 0.016, -0.081], 0.0045, 0.003));
+  }
+  // Phares sous le menton.
+  for (const side of [1, -1]) {
+    for (const [x, z] of [[0.218, -0.072], [0.21, -0.081]]) {
+      for (const y of [0.006, 0.016]) machine.push(strut([x - 0.02, side * y, z], [x, side * y, z], 0.0045, 0.0045, 10));
+    }
+  }
+
   // Châssis ventral et tuyauterie.
   machine.push(box([0.17, 0.036, 0.014], [0.035, 0, -0.062]), box([0.06, 0.03, 0.012], [0.09, 0, -0.07]));
   for (const y of [0.018, -0.018]) {
