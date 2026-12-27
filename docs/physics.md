@@ -222,6 +222,34 @@ Des ailes en phase font reculer le corps à chaque battement et la portance chut
 forces horizontales s'annulent, à condition que les deux groupes aient les mêmes hauteurs : sinon elles forment un
 couple qui fait tanguer le corps.
 
+## Critère de réussite du vol stationnaire
+
+Fixé avant l'entraînement, pour ne pas l'adapter aux résultats. Code : `training/hover.py`. Toute modification
+ultérieure doit être écrite ici, avec sa raison et les résultats de l'ancien critère.
+
+Un vol dure 12 s : 2 s pour rattraper l'état initial, non jugées, puis **10 s de tenue**. Un seul échantillon hors
+limites pendant la tenue fait échouer le vol.
+
+| Grandeur | Limite | Justification |
+|---|---|---|
+| Distance à la cible | 0,25 m | Un quart de l'envergure. |
+| Vitesse | 0,5 m/s | Le battement seul fait osciller le corps de 0,1 m/s : la limite juge le pilote, pas le battement. |
+| Inclinaison | 15° | Laisse 2,5 m/s² d'accélération latérale pour corriger, tout en restant visiblement à plat. |
+| Cap | ±30° | L'engin ne doit pas tourner sur lui-même. |
+| Puissance positive moyenne | 75 W | Budget des moteurs, voir « Limites ». |
+
+État initial, tiré uniformément : ±0,1 m et ±0,3 m/s par axe, inclinaison de 0 à 10° dans une direction quelconque, ±1 rad/s par axe.
+Un vent vertical vers le bas, de 0 à 2 m/s, constant pendant le vol, représente le souffle induit et son incertitude.
+
+**Examen : 100 vols, toujours les mêmes, dont 95 réussis au moins.** Leur graine (2026) est réservée : ne jamais
+entraîner avec. Avec 95 succès sur 100, le vrai taux de réussite est entre 89 et 98 % environ (intervalle à 95 %).
+
+- **Le critère exige un pilote.** Battement constant, 0 vol réussi sur 300 (8 Hz 40°, 9 Hz 40°, 9 Hz 50°) : l'engin est
+  stable, mais s'éloigne toujours trop. Mesure ponctuelle, non versionnée ; un test en rejoue un vol.
+- **La portance suffit** dans le pire vent : à 2 m/s, 10 Hz, ±35° et 50°, 1,14 fois le poids pour 61 W.
+- **Pas encore démontré** : qu'un pilote peut réussir l'examen. Le contrôleur classique servira à le vérifier.
+- Non couvert : vent horizontal, rafales, bruit des capteurs, retard de commande.
+
 ## Tolérance du test Python / WASM
 
 Mêmes commandes, 2 000 pas (0,5 s, 5 battements), corps fixé puis libre (avec une petite rotation initiale), échantillonnés tous les 20 pas.
