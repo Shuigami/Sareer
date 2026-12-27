@@ -83,6 +83,14 @@
       #notice:empty, #error:empty { display: none; }
       .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
+      /* Écran peu haut, comme un petit portable : sinon le panneau de l'IA sort par le haut. */
+      @media (max-height: 54rem) {
+        .ai { margin-bottom: 0.75rem; }
+        .ai .hint { display: none; }
+        .ai li { font-size: 0.875rem; line-height: 1.25; }
+        .ai svg { height: 1.1rem; }
+        #dial { width: 10rem; }
+      }
       /* Mêmes conditions que `compact` dans main.ts, qui recentre l'engin dans la place restante. */
       @media (max-width: 48rem), (max-height: 30rem) {
         body { font-size: 0.9375rem; }

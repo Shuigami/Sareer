@@ -1,6 +1,6 @@
-# À ajouter au Caddyfile du VPS. Adapter `root` au dossier vu par Caddy (dans son conteneur s'il est sous Docker).
-sareer.shuii.net {
-	root * /srv/sareer
+# Caddy du site, dans son conteneur (compose.yml). Le Caddy partagé du VPS s'occupe du HTTPS.
+:80 {
+	root * /srv
 
 	# Le nom des fichiers d'assets/ change avec leur contenu : gardés un an. `file` évite de garder aussi une erreur 404.
 	@assets {
