@@ -350,3 +350,21 @@ L'écart mesuré est celui de l'arrondi en double précision : compilateur et fo
 tolérance laisse au moins quatre ordres de grandeur pour un autre processeur ou navigateur, et reste très en dessous de tout effet
 physique : une différence de modèle, de version ou d'intégrateur la dépasse largement. Elle vaut sans contact ; avec
 des contacts, l'écart peut croître beaucoup plus vite et il faudra la revoir.
+
+## Export ONNX et tolérance de la politique
+
+`training/export_onnx.py` exporte la politique de la graine 2, celle qui a le mieux réussi les examens, vers
+`models/hover_policy.onnx` (26 ko, versionné : le site en a besoin). Le fichier contient le réseau et le bornage des
+actions à [-1, 1]. La normalisation des observations n'y est pas : elle est faite de constantes fixes dans
+`hover_env.py`, à reproduire à l'identique côté web.
+
+Le test `web/tests/policy.test.ts` compare les actions de Python et d'onnxruntime-web sur 600 observations : 300 tirées de
+5 vols avec vent, hors examen, et les mêmes multipliées par 10 pour exercer le bornage.
+
+| Grandeur | Écart mesuré | Tolérance |
+|---|---|---|
+| Action (sans unité, dans [-1, 1]) | 6·10⁻⁷ | 10⁻⁵ |
+
+Le réseau calcule en simple précision, dont l'arrondi est d'environ 10⁻⁷ : l'écart mesuré n'est que cet arrondi. La
+tolérance laisse un facteur 17 pour un autre processeur ou navigateur. Elle correspond au plus à 10⁻⁵ Hz sur la
+fréquence et à 10⁻⁴ degré sur l'angle d'aile, sans effet physique.
