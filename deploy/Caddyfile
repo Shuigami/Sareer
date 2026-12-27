@@ -1,0 +1,20 @@
+# À ajouter au Caddyfile du VPS. Adapter `root` au dossier vu par Caddy (dans son conteneur s'il est sous Docker).
+sareer.shuii.net {
+	root * /srv/sareer
+
+	# Le nom des fichiers d'assets/ change avec leur contenu : gardés un an. `file` évite de garder aussi une erreur 404.
+	@assets {
+		path /assets/*
+		file
+	}
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	# Les pages sont revérifiées à chaque visite, sinon elles demanderaient d'anciens fichiers.
+	@pages not path /assets/*
+	header @pages Cache-Control "no-cache"
+	header X-Content-Type-Options nosniff
+
+	encode
+	file_server {
+		precompressed br gzip
+	}
+}

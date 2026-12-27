@@ -30,3 +30,5 @@ uv sync
 uv run measure_lift.py   # régénère docs/lift_sweep.csv et .png
 uv run pytest
 ```
+
+Mise en ligne : [docs/deploy.md](docs/deploy.md).
