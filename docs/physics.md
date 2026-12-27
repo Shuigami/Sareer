@@ -17,12 +17,12 @@ Règle du projet : aucun de ces paramètres n'est ajusté en silence pour que ç
 |---|---|---|
 | Masse totale | 0,300 kg (poids 2,943 N) | Échelle d'un pigeon : 301 à 314 g pour les oiseaux mesurés par [Dial et Biewener](https://cob.silverchair.com/jeb/article-pdf/3381492/jexbio_176_1_31.pdf). |
 | Envergure | 1,00 m | 2 × (0,05 m de demi-largeur d'épaule + 0,45 m d'aile). Choix de conception : ailes longues et fines comme dans le film. C'est plus qu'un pigeon ; la masse reste la même. |
-| Ailes | 8 ellipsoïdes de 0,45 × 0,06 × 0,002 m | Choix de conception, d'après le film. Surface 0,0212 m² par aile, 0,170 m² au total. |
+| Ailes | 8 ailes au contour elliptique de 0,45 × 0,06 m, épaisses de 0,002 m, en 5 tranches soudées | Choix de conception, d'après le film. Découpage : voir « Ailes en tranches ». Surface 0,0212 m² par aile, 0,170 m² au total. |
 | Masse d'une aile | 0,0072 kg | Choix de conception : 340 g/m², densité 255 kg/m³, de l'ordre du balsa ou d'une structure carbone et film. |
 | Corps | ellipsoïde 0,40 × 0,07 × 0,07 m, 0,2424 kg | Le reste de la masse, réparti uniformément. |
 | Épaules | x = ±0,10 m (z = 0,065 m) et ±0,05 m (z = 0), y = ±0,05 m | Moyeux rapprochés, comme dans le film. L'étagement en hauteur sépare les ailes voisines. |
 | Axe de rotation de l'aile | mi-corde | Simplification : le centre de l'aile, où MuJoCo applique la force, ne bouge pas quand l'aile pivote. |
-| Collisions | désactivées | Le jeu entre ailes est testé pour le battement nominal : 29 mm au minimum à ±35°. Les butées gardent chaque groupe dans sa moitié (avant ou arrière). Des ailes voisines commandées séparément pourraient encore se toucher. |
+| Collisions | désactivées | Le jeu entre ailes est testé pour le battement nominal : 19 mm au minimum à ±35°. Les butées gardent chaque groupe dans sa moitié (avant ou arrière). Des ailes voisines commandées séparément pourraient encore se toucher. |
 
 ## Coefficients aérodynamiques
 
@@ -36,12 +36,32 @@ Ce que le [modèle ellipsoïde](https://mujoco.readthedocs.io/en/4.2.0/computati
   plus faible : **le modèle est optimiste** sur ce point.
 - **Aucune interaction** entre ailes voisines. Avec 8 ailes serrées, c'est un point optimiste de plus.
 - **Aucun tourbillon de bord d'attaque**, qui augmente la portance des vraies ailes battantes : pessimiste.
-- **Force calculée à la vitesse du centre de l'aile**, pas intégrée le long de l'envergure : sous-estime la moyenne
-  de v² (d'environ 17 % autour de l'articulation, corps fixe).
 - **Masse ajoutée partielle.** Le code 4.2.0 passe `NULL` pour l'accélération dans `mj_addedMassForces` : le terme en
   accélération n'est pas appliqué.
 
 Ces effets ne se compensent pas forcément. La marge réelle n'est pas connue à mieux que quelques dizaines de pour cent.
+
+## Ailes en tranches
+
+Une aile est faite de 5 ellipsoïdes soudés, côte à côte dans l'envergure. Chaque tranche a l'aire et la masse de la
+bande correspondante de l'ellipse de 0,45 × 0,06 m : contour, surface et masse totale sont ceux d'une aile en un bloc.
+
+Pourquoi : pour un ellipsoïde qui tourne, MuJoCo calcule la traînée avec la plus grande dimension perpendiculaire à
+l'axe, et le coefficient `slender` (0,25) y mêle l'envergure. Une aile en un bloc qui pivote à 113 rad/s (le pic du
+battement) subit ainsi 0,51 N·m, contre 0,003 N·m environ pour une plaque de 6 cm de corde (intégrale de `½ρC_d v²`,
+`C_d = 2`). La moitié de la puissance mesurée venait de là. Des tranches courtes réduisent cet artefact, et chaque
+tranche est calculée à sa propre vitesse, donc v² est mieux intégré le long de l'envergure.
+
+À 10 Hz, ±35°, 40°, sans ressort ni limite (essai avec l'ancien intégrateur) :
+
+| Tranches par aile | Portance / poids | Puissance positive |
+|---|---|---|
+| 1 (ancien modèle) | 1,27 | 174 W |
+| 3 | 1,58 | 91 W |
+| **5** | **1,58** | **87 W** |
+| 9 | 1,59 | 87 W |
+
+**Cette correction augmente la portance de 25 %.** Elle vient de l'intégration de v², pas d'un coefficient ajusté.
 
 ## Battement
 
@@ -63,23 +83,51 @@ Plage de fréquences testée : 4 à 14 Hz, autour des 8,6 Hz mesurés chez le pi
 
 ## Actionneurs
 
-Asservissements de position idéaux, **sans limite de couple ni élasticité**. Amortissement critique (`kv = 2 √(kp I)`).
+Asservissements de position. Gain et amortissement critique (`kv = 2 √(kp I)`) :
 
-- Battement : `I = 4,4·10⁻⁴ kg·m²`, bande passante de 150 Hz (dix fois le battement le plus rapide), donc `kp = I ω²`.
-  L'amplitude réelle suit la consigne à 0,5 % près.
-- Rotation : l'inertie est minuscule (`1,3·10⁻⁶ kg·m²`), c'est l'effort de l'air qui dimensionne. `kp = 6 N·m/rad` garde
-  l'écart à la consigne autour de 10°. La portance y est un peu sensible : lors des essais, ±3 % environ pour un `kp`
-  doublé ou divisé par deux.
+- Battement : `I = 4,62·10⁻⁴ kg·m²`, bande passante de 150 Hz (dix fois le battement le plus rapide), donc `kp = I ω²`.
+  L'amplitude réelle suit la consigne à 1 % près.
+- Rotation : l'inertie est minuscule (`1,5·10⁻⁶ kg·m²`), c'est l'effort de l'air qui dimensionne. `kp = 6 N·m/rad`.
+
+### Limites
+
+| Limite | Valeur | Justification |
+|---|---|---|
+| Couple de battement | ±0,5 N·m | Couple de blocage d'un micro-servo du commerce, le [KST X08H Plus](https://www.buddyrc.com/products/kst-x08h-plus-digital-servo-8-4v-0-09s-5-3kg-cm-73oz-in) : 5,3 kg·cm, soit 0,52 N·m. |
+| Couple de rotation | ±0,1 N·m | Hypothèse : un moteur cinq fois plus faible. Le besoin est de 0,033 N·m. |
+| Puissance mécanique | 75 W pour tout l'engin | Hypothèse : 75 g de moteurs (un quart de la masse) à 1 kW/kg. De petits moteurs sont annoncés vers [3 kW/kg](https://hobbyking.com/hextronik-20g-brushless-outrunner-motor-2300kv.html) (électrique, valeur du vendeur) ; on divise par trois pour les engrenages et les pertes. |
+
+Les couples sont dans le MJCF (`forcerange`). **La puissance n'y est pas** : un actionneur de position ne sait pas la
+borner. Elle est mesurée, et testée pour le battement nominal. Le futur environnement d'apprentissage devra la surveiller.
+
+Limite de l'argument : ce servo tourne au plus à 11,6 rad/s (0,09 s pour 60°), et le battement en demande 38. Il
+faudrait un moteur d'une autre conception. Aucun moteur précis n'a été choisi, et la masse du corps n'est pas détaillée.
+
+### Ressort à l'épaule
+
+Ressort de 1,8 N·m/rad centré sur le battement de chaque aile, accordé sur 10 Hz (`k ≈ I (2πf)²`). Il stocke l'énergie
+de freinage de l'aile et la rend. Hypothèse : ressort parfait, sans masse ni pertes.
+
+| À 10 Hz, ±35°, 40° | Portance / poids | Couple max | Puissance positive |
+|---|---|---|---|
+| Sans ressort, sans limite | 1,57 | 1,11 N·m | 86 W |
+| Sans ressort, avec limites | **−0,61** | 0,50 N·m | 35 W |
+| **Avec ressort et limites** | **1,56** | **0,38 N·m** | **52 W** |
+
+- **Le ressort est indispensable** : sans lui, l'aile n'atteint que ±20°, en retard sur sa rotation, et pousse vers le bas.
+- Le résultat change peu entre 1,4 et 2,2 N·m/rad (52 à 55 W, même portance). À 1 N·m/rad, l'engin ne porte plus.
 
 ## Mesure de la portance
 
 - Le corps est tenu par une soudure (`hold`), qui dérive de moins de 0,1 mm.
 - 5 cycles d'établissement, puis moyenne sur 10 cycles.
 - Portance = composante z de la force totale du fluide (`qfrc_fluid[2]`, joint libre).
-- Recoupement : poids moins force moyenne du support. Écart maximal 0,04 N sur 330 réglages ; il tend vers zéro
-  avec le pas de temps, donc c'est une erreur d'intégration.
-- Pas de temps 0,5 ms : portance, couple et puissance à moins de 1 % des valeurs à 0,05 ms.
-- `actuator_force` brut surestime le couple avec `implicitfast` (écart `kv·Δv`, facteur 2 environ dans notre cas) ; le script corrige.
+- Recoupement : poids moins force moyenne du support. Écart maximal 5·10⁻⁸ N sur 330 réglages.
+- Intégrateur `Euler`, pas de temps 0,25 ms : portance, couple et puissance à moins de 1 % des valeurs à 0,05 ms.
+  À 0,5 ms, la commande de rotation vibre et fausse la puissance (+17 %).
+- `implicitfast`, utilisé avant, coûte 13 fois plus cher dans le navigateur avec 41 formes, et `actuator_force` n'y est
+  pas le couple appliqué. Avec `Euler`, il l'est.
+- Puissance positive : somme par moteur. Un moteur ne peut pas utiliser l'énergie rendue par un autre.
 
 ## Résultats
 
@@ -87,21 +135,24 @@ Tableau complet : [lift_sweep.csv](lift_sweep.csv). Graphique :
 
 ![Portance moyenne sur poids selon la fréquence, l'amplitude et l'angle](lift_sweep.png)
 
-- **La portance dépasse le poids** pour 53 réglages sur 330. Le meilleur angle de la grille est toujours 40°.
-- Réglage retenu (`models/gait.json`) : 10 Hz, ±35°, 40°, soit **1,27 fois le poids**, corps fixé comme corps libre.
+- **La portance dépasse le poids** pour 26 réglages sur 330, limites de couple comprises. Le meilleur angle est 40°
+  partout où l'engin porte.
+- Réglage retenu (`models/gait.json`) : 10 Hz, ±35°, 40°, soit **1,56 fois le poids**, corps fixé comme corps libre.
 
-| Fréquence (±35°, 40°) | Corps fixé | Corps libre, altitude maintenue |
+| Fréquence (±35°, 40°) | Portance / poids | Puissance positive |
 |---|---|---|
-| 8 Hz | 0,81 | 0,81 |
-| 9 Hz | 1,03 | 1,03 |
-| **10 Hz** | **1,27** | **1,27** |
-| 11 Hz | 1,53 | 1,53 |
-| 12 Hz | 1,82 | 1,82 |
+| 8 Hz | 1,01 | 34 W |
+| 9 Hz | 1,27 | 40 W |
+| **10 Hz** | **1,56** | **52 W** |
+| 11 Hz | 1,88 | 71 W |
+| 12 Hz | −0,55 | 96 W |
 
-- **Puissance irréaliste pour un oiseau** : 160 W mécaniques positifs à 10 Hz, soit 530 W par kg d'engin, et 1,1 N·m de
-  couple par aile. Le disque actuateur donne quelques watts au minimum pour cette masse et cette surface balayée.
-- **Stable sans pilote dans ce modèle.** Lâché avec une rotation de 1 rad/s sur chaque axe, l'engin s'incline de 1° au
-  plus (relevé chaque seconde), puis se redresse, sur 10 s simulées. Il monte, car la portance dépasse le poids :
+- **Décrochage brutal au-delà de 11 Hz** : le couple sature, l'aile prend du retard et la portance s'inverse. C'est l'effet
+  voulu des limites. Le pilote devra rester en dessous.
+- **Puissance crédible pour un drone, pas pour un oiseau** : 52 W, soit 170 W par kg d'engin, contre 16 W/kg pour un
+  [pigeon en vol lent](https://cob.silverchair.com/jeb/article-pdf/204/3/495/2609498/jexbio_204_3_495.pdf). Le disque actuateur donne quelques watts au minimum pour cette masse et cette surface balayée.
+- **Stable sans pilote dans ce modèle.** Lâché avec une rotation de 1 rad/s sur chaque axe, l'engin s'incline de 8° au
+  plus, puis se redresse, sur 10 s simulées. Il monte, car la portance dépasse le poids :
   l'altitude, elle, n'est pas contrôlée. Mesure ponctuelle, non versionnée.
 
 ## Secousses du corps et évolution de la géométrie
@@ -110,7 +161,10 @@ Tableau complet : [lift_sweep.csv](lift_sweep.csv). Graphique :
 |---|---|---|---|---|
 | 4 ailes en phase | 12 Hz, ±60° | 1,03 (1,38 corps fixé) | 140 W | secoué : ±1,2 m/s, 17° de tangage |
 | 4 ailes, groupes en miroir | 12 Hz, ±60° | 1,38 | 140 W | roulis croissant, 24° à 4,5 s |
-| **8 ailes, proportions du film** | 10 Hz, ±35° | **1,27** | 160 W | **stable** |
+| 8 ailes, proportions du film | 10 Hz, ±35° | 1,27 | 160 W | stable |
+| **8 ailes en tranches, ressort et limites** | 10 Hz, ±35° | **1,56** | **52 W** | **stable** |
+
+Les trois premières puissances supposent que les moteurs se partagent l'énergie rendue ; par moteur, la troisième vaut 174 W.
 
 Des ailes en phase font reculer le corps à chaque battement et la portance chute. Avec deux groupes en miroir, les
 forces horizontales s'annulent, à condition que les deux groupes aient les mêmes hauteurs : sinon elles forment un
@@ -118,13 +172,13 @@ couple qui fait tanguer le corps.
 
 ## Tolérance du test Python / WASM
 
-Mêmes commandes, 2 000 pas (1 s, 10 battements), corps fixé puis libre (avec une petite rotation initiale), échantillonnés tous les 20 pas.
+Mêmes commandes, 2 000 pas (0,5 s, 5 battements), corps fixé puis libre (avec une petite rotation initiale), échantillonnés tous les 20 pas.
 
 | Grandeur | Écart mesuré | Tolérance |
 |---|---|---|
 | `qpos` (m, rad) | 2·10⁻¹⁵ | 10⁻¹⁰ |
-| `qvel` (m/s, rad/s) | 4·10⁻¹³ | 10⁻⁸ |
-| Portance (N) | 6·10⁻¹⁴ | 10⁻⁸ |
+| `qvel` (m/s, rad/s) | 1·10⁻¹² | 10⁻⁸ |
+| Portance (N) | 8·10⁻¹⁴ | 10⁻⁸ |
 
 L'écart mesuré est celui de l'arrondi en double précision : compilateur et fonctions mathématiques diffèrent. La
 tolérance laisse au moins quatre ordres de grandeur pour un autre processeur ou navigateur, et reste très en dessous de tout effet
