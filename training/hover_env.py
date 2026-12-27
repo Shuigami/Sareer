@@ -21,21 +21,26 @@ LOST_TILT = math.radians(60)
 class HoverEnv(gym.Env):
     metadata = {"render_modes": []}
 
-    def __init__(self):
+    def __init__(self, side_wind: float = 0.0, duration: float = hover.RECOVERY + hover.HOLD):
+        """`side_wind` : vent horizontal maximal des vols tirés au hasard, en m/s. `duration` : durée d'un vol, en s."""
+        self.side_wind = side_wind
         self.model = mujoco.MjModel.from_xml_path(str(MODEL_PATH))
         self.data = mujoco.MjData(self.model)
         self.action_space = gym.spaces.Box(-1, 1, (6,), np.float32)
         self.observation_space = gym.spaces.Box(-np.inf, np.inf, (23,), np.float32)
-        self.steps = round((hover.RECOVERY + hover.HOLD) / (SUBSTEPS * self.model.opt.timestep))
+        self.steps = round(duration / (SUBSTEPS * self.model.opt.timestep))
 
     def reset(self, *, seed=None, options=None):
-        """`options={"exam": i}` rejoue le vol i de l'examen au lieu d'en tirer un."""
+        """`options={"exam": ("vent", i)}` rejoue le vol i d'un examen au lieu d'en tirer un."""
         super().reset(seed=seed)
-        rng = hover.exam_rngs()[options["exam"]] if options and "exam" in options else self.np_random
+        rng, side_wind = self.np_random, self.side_wind
+        if options and "exam" in options:
+            exam, flight = options["exam"]
+            rng, side_wind = hover.exam_rngs(exam)[flight], hover.EXAMS[exam][1]
         self.action = np.zeros(6)
         frequency, amplitude, angle = self._commands(self.action)[:3]
         self.data = start(self.model, frequency, amplitude, angle)
-        hover.randomize(self.model, self.data, rng)
+        hover.randomize(self.model, self.data, rng, side_wind)
         mujoco.mj_forward(self.model, self.data)
         self.phase = 0.0
         self.step_count = 0

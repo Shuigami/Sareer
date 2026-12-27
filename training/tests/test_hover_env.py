@@ -33,7 +33,7 @@ def test_episode_is_reproducible():
 
 def test_exam_flight_ignores_the_seed():
     env = HoverEnv()
-    exam = {"exam": 3}
+    exam = {"exam": ("vent", 3)}
     np.testing.assert_array_equal(fly(env, 1, 5, exam), fly(env, 2, 5, exam))
 
 

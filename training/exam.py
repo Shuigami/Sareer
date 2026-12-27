@@ -1,11 +1,14 @@
-"""Examen du vol stationnaire : les 100 vols fixes de hover.py, jugés par son critère.
+"""Examens du vol stationnaire : les vols fixes de hover.py (« calme » et « vent »), jugés par son critère.
 
-Usage : uv run exam.py   (contrôleur classique)
+Usage : uv run exam.py                       (contrôleur classique)
+        uv run exam.py runs/seed0/policy.zip   (politique entraînée)
 """
 
+import sys
 from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from itertools import repeat
 
 import numpy as np
@@ -15,10 +18,10 @@ from hover_env import HoverEnv
 from pid import Pid
 
 
-def fly(make_pilot: Callable, flight: int) -> dict:
+def fly(make_pilot: Callable, exam: str, flight: int) -> dict:
     """`make_pilot()` rend un pilote neuf : une fonction observation -> action."""
     env, pilot = HoverEnv(), make_pilot()
-    observation, _ = env.reset(options={"exam": flight})
+    observation, _ = env.reset(options={"exam": (exam, flight)})
     done = False
     while not done:
         observation, _, terminated, truncated, info = env.step(pilot(observation))
@@ -35,9 +38,9 @@ def fly(make_pilot: Callable, flight: int) -> dict:
     }
 
 
-def run(make_pilot: Callable) -> list[dict]:
+def run(make_pilot: Callable, exam: str) -> list[dict]:
     with ProcessPoolExecutor(8) as pool:
-        return list(pool.map(fly, repeat(make_pilot), range(hover.EXAM_FLIGHTS), chunksize=4))
+        return list(pool.map(fly, repeat(make_pilot), repeat(exam), range(hover.EXAM_FLIGHTS), chunksize=4))
 
 
 def report(flights: list[dict]) -> None:
@@ -53,4 +56,11 @@ def report(flights: list[dict]) -> None:
 
 
 if __name__ == "__main__":
-    report(run(Pid))
+    pilot = Pid
+    if len(sys.argv) > 1:
+        from train import PpoPilot
+
+        pilot = partial(PpoPilot, sys.argv[1])
+    for exam in hover.EXAMS:
+        print(f"\nExamen « {exam} »")
+        report(run(pilot, exam))
