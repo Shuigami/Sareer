@@ -21,7 +21,7 @@ Labo web inspiré de Dune, pour un portfolio. Trois expériences, dans l'ordre :
 - `training/hover.py` : critère de réussite du vol, fixé avant l'entraînement. Ne pas l'assouplir sans accord.
 - `docs/physics.md` : hypothèses physiques, résultats, tolérances.
 - Site 100 % statique : ni backend ni base de données.
-- Production : VPS derrière un Caddy existant, sareer.shuii.net. Ne pas déployer sans demande.
+- Production : VPS derrière un Caddy existant, sareer.shuii.net. Ne pas déployer sans demande. Marche à suivre : `docs/deploy.md`.
 - Machine de dev : Ryzen 7 9700X (8 cœurs), RTX 4060, 32 Go. Entraînement sur CPU, environnements parallèles, pas de MJX.
 
 ## Règles
