@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Comment ça marche : l'IA de Sareer</title>
+    <meta name="description" content="Ce que l'IA de Sareer perçoit, ce qu'elle commande, comment elle a appris à voler, et ce que la simulation ne dit pas." />
+    <meta name="theme-color" content="#d8cdb9" />
+    <link rel="icon" href="data:," />
+    <style>
+      :root { --ink: #2a231b; --haze: #d8cdb9; --sand: #e3c08d; --pale: #f3e9d8; --rust: #6b5a45; --run: #8a3f14; --edge: clamp(1rem, 6vw, 5.5rem); }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--haze); color: var(--ink); font: 1.0625rem/1.65 'Archivo Variable', system-ui, sans-serif; }
+      a { color: inherit; font-weight: 560; text-underline-offset: 0.2em; }
+      :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+      nav { display: flex; justify-content: space-between; gap: 1rem; padding: 1.25rem var(--edge); }
+      h1, h2 { font-stretch: 125%; font-weight: 560; letter-spacing: -0.02em; text-wrap: balance; }
+      h1 { margin: clamp(2rem, 7vw, 5rem) 0 0; max-width: 15ch; font-size: clamp(2.25rem, 6.5vw, 4.5rem); line-height: 1.02; }
+      h2 { margin: 0 0 1rem; font-size: clamp(1.5rem, 3vw, 2.1rem); line-height: 1.15; }
+      h3 { margin: 2rem 0 0.25rem; font-size: 1.0625rem; font-weight: 640; }
+      p { margin: 0 0 1rem; text-wrap: pretty; }
+      strong { font-weight: 640; }
+      section { padding: clamp(2.5rem, 6vw, 4.5rem) var(--edge) 0; }
+      section > *, header > * { max-width: 41rem; }
+      header { padding: 0 var(--edge); }
+      header p { margin-top: 1.5rem; font-size: 1.25rem; line-height: 1.5; }
+
+      .loop { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; max-width: 64rem; margin: 2rem 0; padding: 0; list-style: none; }
+      .loop li { position: relative; padding: 1rem 2.25rem 1rem 0; border-top: 3px solid var(--ink); font-size: 0.9688rem; line-height: 1.5; }
+      .loop li::after { content: ''; position: absolute; top: -9px; right: 0.5rem; border: solid transparent; border-width: 7.5px 0 7.5px 12px; border-left-color: var(--ink); }
+      .loop b { display: block; font-size: 1.125rem; font-weight: 600; }
+
+      .demo { max-width: none; margin-top: clamp(2.5rem, 6vw, 4.5rem); padding: clamp(2rem, 5vw, 3.5rem) var(--edge); background: var(--ink); color: var(--pale); }
+      .stage { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(19rem, 1fr); gap: 1.5rem clamp(1.5rem, 4vw, 4rem); align-items: center; max-width: 82rem; }
+      #wings { position: relative; height: clamp(18rem, 42vw, 34rem); }
+      #wings canvas { position: absolute; inset: 0; cursor: grab; touch-action: pan-y !important; }
+      #commands > div { padding: 0.55rem 0; }
+      #commands .name { display: flex; justify-content: space-between; gap: 1rem; }
+      #commands small { display: block; font-size: 0.875rem; line-height: 1.4; color: #cbbca4; }
+      input { accent-color: var(--sand); }
+      input[type='range'] { display: block; width: 100%; height: 2rem; margin: 0; cursor: pointer; }
+      .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; margin-top: 0.75rem; }
+      .actions label { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.5rem; }
+      .actions input { width: 1.1rem; height: 1.1rem; margin: 0; }
+      button { min-height: 2.5rem; padding: 0.3rem 1.1rem; border: 0; border-radius: 3px; background: var(--sand); color: var(--ink); font: inherit; font-weight: 560; cursor: pointer; }
+      button:hover { background: var(--pale); }
+      .note { font-size: 0.9375rem; line-height: 1.5; }
+
+      figure { max-width: 48rem; margin: 2rem 0; }
+      figcaption { font-weight: 560; }
+      #curve svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+      #curve text { font-size: 14px; fill: var(--ink); }
+      #curve .grid { stroke: #2a231b33; }
+      #curve .run { fill: none; stroke: var(--run); stroke-width: 2; stroke-linejoin: round; opacity: 0.75; }
+      #curve .cursor { stroke: var(--ink); }
+      #curve-text { min-height: 3em; margin: 0.25rem 0 0; }
+
+      .scroll { overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; margin: 1.25rem 0; font-variant-numeric: tabular-nums; }
+      caption { padding-bottom: 0.5rem; text-align: left; font-weight: 560; }
+      th, td { padding: 0.5rem 1rem 0.5rem 0; border-bottom: 1px solid #2a231b40; text-align: left; font-weight: inherit; }
+      thead th { font-weight: 560; }
+      td { white-space: nowrap; }
+      li { margin-bottom: 0.6rem; }
+      ul { padding-left: 1.1rem; }
+      footer { margin-top: clamp(3rem, 8vw, 6rem); padding: 1.5rem var(--edge); background: var(--ink); color: #cbbca4; font-size: 0.8125rem; }
+
+      @media (max-width: 56rem) {
+        .stage { grid-template-columns: minmax(0, 1fr); }
+        .loop { grid-template-columns: 1fr; }
+        .loop li { padding: 0.75rem 0 1.25rem 1.5rem; border-top: 0; border-left: 3px solid var(--ink); }
+        .loop li::after { top: auto; right: auto; bottom: 0; left: -9px; border-width: 12px 7.5px 0; border-color: var(--ink) transparent transparent; }
+      }
+    </style>
+  </head>
+  <body>
+    <nav aria-label="Navigation"><a href="./">Sareer</a><a href="./">Voir le vol</a></nav>
+    <main>
+      <header>
+        <h1>Une IA qui a appris à voler en tombant</h1>
+        <p>L'ornithoptère de la page d'accueil n'est pas une animation. Ses huit ailes poussent un air simulé, et un petit
+          réseau de neurones décide, 50 fois par seconde, comment les faire battre. Voici ce qu'il fait, comment il a
+          appris, et ce que cette démonstration ne prouve pas.</p>
+      </header>
+
+      <section>
+        <h2>Une boucle, 50 fois par seconde</h2>
+        <p>Pendant tout le vol, les quatre mêmes étapes se répètent. Tout se passe dans ton navigateur : aucun serveur ne
+          calcule quoi que ce soit.</p>
+        <ol class="loop">
+          <li><b>Percevoir</b> 23 nombres : où est le point à tenir, à quelle vitesse l'engin bouge, tourne et penche, où en est
+            le battement, et la dernière commande.</li>
+          <li><b>Décider</b> Le réseau combine ces nombres dans deux couches de 64 neurones. Environ 6 000 réglages, contre des
+            milliards pour une IA qui écrit du texte.</li>
+          <li><b>Commander</b> 6 nombres en sortent. Ils règlent le battement d'ensemble, pas chaque aile une par une.</li>
+          <li><b>Subir</b> Les ailes battent, l'air résiste, le vent pousse. L'engin bouge, et la boucle recommence.</li>
+        </ol>
+        <p><strong>L'IA ne connaît pas le vent.</strong> Aucun des 23 nombres ne le mesure. Elle voit seulement que l'engin
+          dérive, et corrige. Aucune commande ne pousse non plus sur le côté : pour résister, elle doit pencher l'engin,
+          comme un drone.</p>
+      </section>
+
+      <section class="demo" aria-labelledby="demo-title">
+        <h2 id="demo-title">Prends les commandes de l'IA</h2>
+        <p>Voici ses six réglages, avec les limites exactes qu'elle doit respecter. Les ailes suivent la même formule qu'en vol,
+          20 fois plus lentement. Ici l'engin est tenu : tu vois le geste, pas ses effets.</p>
+        <div class="stage">
+          <div>
+            <div id="wings"></div>
+            <p class="note">Les points marquent le trajet du bout de chaque aile, à intervalles de temps égaux : plus ils sont
+              espacés, plus l'aile va vite. Rangée du haut : elle avance. Rangée du bas : elle recule.</p>
+          </div>
+          <div id="commands">
+            <div>
+              <div class="name"><label for="frequency">Fréquence</label><strong id="frequency-text"></strong></div>
+              <input type="range" id="frequency" min="-1" max="1" step="0.05" value="0" />
+              <small>Battre plus vite porte plus.</small>
+            </div>
+            <div>
+              <div class="name"><label for="amplitude">Amplitude</label><strong id="amplitude-text"></strong></div>
+              <input type="range" id="amplitude" min="-1" max="1" step="0.05" value="0" />
+              <small>Battre plus large porte plus.</small>
+            </div>
+            <div>
+              <div class="name"><label for="angle">Angle des ailes</label><strong id="angle-text"></strong></div>
+              <input type="range" id="angle" min="-1" max="1" step="0.05" value="0" />
+              <small>Dose la portance et la résistance de l'air.</small>
+            </div>
+            <div>
+              <div class="name"><label for="roll">Roulis</label><strong id="roll-text"></strong></div>
+              <input type="range" id="roll" min="-1" max="1" step="0.05" value="0" />
+              <small>Un côté bat plus large : l'engin penche de l'autre.</small>
+            </div>
+            <div>
+              <div class="name"><label for="pitch">Tangage</label><strong id="pitch-text"></strong></div>
+              <input type="range" id="pitch" min="-1" max="1" step="0.05" value="0" />
+              <small>L'arrière bat plus large que l'avant : le nez descend. Et l'inverse.</small>
+            </div>
+            <div>
+              <div class="name"><label for="yaw">Lacet</label><strong id="yaw-text"></strong></div>
+              <input type="range" id="yaw" min="-1" max="1" step="0.05" value="0" />
+              <small>L'aller est plus rapide que le retour, à l'inverse de l'autre côté : l'engin tourne sur lui-même.</small>
+            </div>
+            <div class="actions">
+              <button type="button" id="neutral">Remettre au neutre</button>
+              <label><input type="checkbox" id="play" /> Faire battre les ailes</label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>D'abord, un engin qui peut voler</h2>
+        <p>L'engin pèse 300 grammes pour un mètre d'envergure. Le moteur physique MuJoCo calcule la force de l'air sur chaque
+          aile, 4 000 fois par seconde. Les moteurs ont des limites : au-delà, l'aile prend du retard et l'engin ne porte
+          plus.</p>
+        <p>Avant toute IA, nous avons cherché un battement capable de le soulever. Sur 330 réglages essayés, 26 y arrivent. Il a
+          fallu ajouter un ressort à chaque épaule, comme un tendon : sans lui, les moteurs ne suivent pas et les ailes
+          poussent vers le bas. Le battement retenu porte 1,56 fois le poids dans la simulation.</p>
+        <p>Porter ne suffit pas. Avec un battement constant, sans pilote, aucun des 300 vols d'essai n'est resté sur
+          place.</p>
+      </section>
+
+      <section>
+        <h2>Puis, 16 heures de vol en 14 minutes</h2>
+        <p>Personne n'a écrit comment piloter. Le réseau part de réglages tirés au hasard et commande n'importe quoi. À chaque
+          décision, il reçoit une note, puis une méthode appelée PPO modifie un peu ses réglages pour rendre plus probables
+          les décisions qui ont rapporté plus que prévu.</p>
+        <p>La note, elle, vient de nous. La moitié récompense le fait d'être au bon endroit. Le reste récompense une vitesse
+          faible, un engin à plat et un cap stable. Gaspiller de l'énergie ou donner des à-coups enlève quelques points.</p>
+        <p>Chaque entraînement compte 3 millions de décisions, soit plus de 16 heures de vol. Huit simulations tournent en
+          parallèle sur un ordinateur de bureau, ce qui prend 14 minutes. Chaque vol commence de travers, avec un vent
+          différent.</p>
+        <figure>
+          <figcaption>Note moyenne, en % du maximum, au fil du vol simulé</figcaption>
+          <div id="curve"></div>
+          <p id="curve-text" class="note">Trois entraînements identiques, avec des hasards différents. Les courbes se suivent : le résultat ne tient
+            pas à la chance.</p>
+        </figure>
+        <p>Au tout début, l'engin est perdu après 1,4 seconde en moyenne. Au bout d'une heure de vol simulé environ, il va
+          au bout de ses vols de 4 secondes. Tout le reste sert à voler plus juste.</p>
+      </section>
+
+      <section>
+        <h2>Un examen fixé d'avance</h2>
+        <p>Une bonne note ne prouve pas qu'on vole bien. Nous avons donc écrit un examen avant d'entraîner l'IA : 100 vols
+          qu'elle n'a jamais vus, et 95 à réussir. À chaque vol, elle a 2 secondes pour se rattraper, puis doit tenir
+          10 secondes à moins de 25 cm du point visé, presque à plat, sans filer ni tourner. Un seul écart et le vol est raté.</p>
+        <p>Il y a deux examens : l'un sans vent de côté, l'autre avec un vent allant jusqu'à 1 m/s. Pour savoir si l'IA apporte
+          quelque chose, un pilote classique, fait de formules réglées pour ce vent, passe les mêmes.</p>
+        <div class="scroll">
+          <table>
+            <caption>Vols réussis sur 100, 95 exigés</caption>
+            <thead><tr><th scope="col">Pilote</th><th scope="col">Sans vent de côté</th><th scope="col">Avec vent</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">IA, première tentative</th><td>96 à 98</td><td>85 à 91, recalée</td></tr>
+              <tr><th scope="row">IA, seconde tentative</th><td>99 à 100</td><td>96 à 100</td></tr>
+              <tr><th scope="row">IA montrée sur ce site</th><td>100</td><td>100</td></tr>
+              <tr><th scope="row">Pilote classique</th><td>99</td><td>98</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Pourquoi la première a échoué</h3>
+        <p>Une fois en place, elle volait bien. Mais avec du vent, elle finissait souvent son rattrapage quelques dixièmes de
+          seconde trop tard. Nous n'avons pas touché à l'examen. Nous avons raccourci ses vols d'entraînement de 12 à
+          4 secondes, pour qu'elle s'exerce trois fois plus aux départs, et affiné ses ajustements en fin
+          d'apprentissage.</p>
+        <h3>L'IA est-elle meilleure ?</h3>
+        <p>Non, elle fait jeu égal. Sur 100 vols, un écart de 2 à 4 peut venir du hasard. Pour cette tâche, des formules bien
+          réglées suffisent. L'intérêt est ailleurs : l'IA est arrivée au même niveau sans qu'on lui donne de règle de
+          pilotage.</p>
+      </section>
+
+      <section>
+        <h2>Le même vol dans ton navigateur</h2>
+        <p>L'entraînement se fait en Python, le site tourne en JavaScript. La moindre différence entre les deux pourrait
+          dérégler l'IA. Un test rejoue donc un vol de 12 secondes des deux côtés : les positions diffèrent de moins d'un
+          millionième de mètre. L'IA elle-même pèse 26 Ko, moins qu'une petite photo.</p>
+      </section>
+
+      <section>
+        <h2>Ce que ça ne prouve pas</h2>
+        <ul>
+          <li><strong>L'air est simplifié.</strong> Chaque aile bat dans un air que les autres ne remuent pas. Nous estimons que
+            la portance est trop belle d'environ 20 %. Pour en tenir compte, l'IA s'est entraînée avec un vent qui la rabat
+            vers le sol.</li>
+          <li><strong>Les capteurs sont parfaits.</strong> Un vrai engin mesurerait sa position avec du bruit et du retard. L'IA
+            n'y a jamais été confrontée.</li>
+          <li><strong>Le battement n'est pas inventé par l'IA.</strong> Nous avons écrit la formule du mouvement. Elle a appris à
+            la doser.</li>
+          <li><strong>Aucun moteur précis n'a été choisi.</strong> Les limites de force viennent de petits servomoteurs existants,
+            mais ceux-ci seraient trop lents pour ce battement.</li>
+          <li><strong>Elle ne sait que rester sur place.</strong> Et elle a appris avec un vent constant de 1 m/s au plus.</li>
+        </ul>
+        <p>Rien n'empêche d'aller voir au-delà. Nous l'avons fait avec un vent qui se lève d'un coup, puis s'inverse :</p>
+        <div class="scroll">
+          <table>
+            <caption>Engins perdus sur 24 vols</caption>
+            <thead><tr><th scope="col">Force du vent</th><th scope="col">Engins perdus</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">0,5 à 1,5 m/s</th><td>0</td></tr>
+              <tr><th scope="row">2 m/s</th><td>3</td></tr>
+              <tr><th scope="row">3 m/s</th><td>15</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>La boussole de vent de la page d'accueil va jusqu'à 3 m/s. <a href="./">Essaie de la faire tomber</a>.</p>
+      </section>
+    </main>
+    <footer>Projet de fan non officiel, inspiré de l'univers de Dune, sans lien avec ses ayants droit.</footer>
+    <script type="module" src="/src/explain.ts"></script>
+  </body>
+</html>
