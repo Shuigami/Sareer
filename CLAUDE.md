@@ -10,6 +10,7 @@ Labo web inspiré de Dune, pour un portfolio. Trois expériences, dans l'ordre :
 - `training/` : Python 3.12 (uv), MuJoCo. À venir : Gymnasium, Stable-Baselines3 (PPO), export ONNX.
 - `web/` : Vite, TypeScript, Three.js, `@mujoco/mujoco` (WASM officiel). À venir : onnxruntime-web.
 - `web/src/craft.ts` : habillage 3D de l'ornithoptère, purement visuel. La physique ne connaît que les ellipsoïdes.
+- `training/hover.py` : critère de réussite du vol, fixé avant l'entraînement. Ne pas l'assouplir sans accord.
 - `docs/physics.md` : hypothèses physiques, résultats, tolérances.
 - Site 100 % statique : ni backend ni base de données.
 - Production : VPS derrière un Caddy existant, sareer.shuii.net. Ne pas déployer sans demande.
