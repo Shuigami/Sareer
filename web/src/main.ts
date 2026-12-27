@@ -108,6 +108,38 @@ async function main() {
   restart.addEventListener('click', () => (restartAsked = true));
   restart.disabled = false;
 
+  // Vent réglable en plein vol : MuJoCo le relit à chaque pas. 0° : de face ; vers la droite du curseur : de la droite.
+  const [windSpeed, windFrom] = ['#wind-speed', '#wind-from'].map((id) => document.querySelector<HTMLInputElement>(id)!);
+  const [windSpeedText, windFromText] = ['#wind-speed-text', '#wind-from-text'].map((id) => document.querySelector(id)!);
+  const SIDES = ['de face', 'de face à droite', 'de droite', 'de dos à droite', 'de dos', 'de dos à gauche', 'de gauche', 'de face à gauche'];
+  const drawWind = () => {
+    windSpeedText.textContent = `${Number(windSpeed.value).toLocaleString('fr-FR', { minimumFractionDigits: 1 })} m/s`;
+    windFromText.textContent = SIDES[(Math.round(Number(windFrom.value) / 45) + 8) % 8];
+    windSpeed.setAttribute('aria-valuetext', windSpeedText.textContent);
+    windFrom.setAttribute('aria-valuetext', windFromText.textContent!);
+  };
+  const applyWind = () => {
+    const from = -THREE.MathUtils.degToRad(Number(windFrom.value)); // l'engin vise +x, sa gauche est +y
+    model.opt.wind[0] = -Number(windSpeed.value) * Math.cos(from);
+    model.opt.wind[1] = -Number(windSpeed.value) * Math.sin(from);
+    drawWind();
+  };
+  const showFlightWind = () => {
+    const [x, y] = model.opt.wind;
+    windSpeed.value = String(Math.hypot(x, y));
+    windFrom.value = String(-THREE.MathUtils.radToDeg(Math.atan2(-y, -x)));
+    drawWind();
+  };
+  let windChosen = false; // un vent choisi à la main est gardé au vol suivant
+  for (const input of [windSpeed, windFrom]) {
+    input.addEventListener('input', () => {
+      windChosen = true;
+      applyWind();
+    });
+    input.disabled = false;
+  }
+  showFlightWind();
+
   const resize = () => {
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(view.clientWidth, view.clientHeight);
@@ -115,13 +147,14 @@ async function main() {
     // Champ de 30°, élargi en portrait pour garder l'envergure visible.
     camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(Math.PI / 12) / Math.min(1, camera.aspect / 1.15)));
     camera.updateProjectionMatrix();
+    renderer.render(scene, camera); // changer la taille efface le canvas : sans ça, une image vide s'affiche
   };
   new ResizeObserver(resize).observe(view);
   resize();
 
   const goal = document.querySelector<HTMLProgressElement>('#goal')!;
   goal.max = LIMITS.HOLD;
-  const [timeText, heldText, windText, status] = ['#time', '#held', '#wind', '#status'].map((id) => document.querySelector(id)!);
+  const [timeText, heldText, status] = ['#time', '#held', '#status'].map((id) => document.querySelector(id)!);
   const seconds = (value: number) => `${value.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
   const setText = (element: Element, text: string) => {
     if (element.textContent !== text) element.textContent = text;
@@ -133,11 +166,10 @@ async function main() {
     setText(timeText, seconds(time));
     setText(heldText, seconds(held));
     goal.value = held;
-    const wind = Math.hypot(model.opt.wind[0], model.opt.wind[1]);
-    setText(windText, `${wind.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m/s`);
     setText(status, flight.lost ? 'Engin perdu. Recommence pour lancer un autre vol.'
       : held >= LIMITS.HOLD ? 'Objectif atteint, l\'IA tient toujours.'
-        : time < LIMITS.RECOVERY ? 'L\'IA rattrape son départ.' : `Objectif : ${LIMITS.HOLD} s sans dériver.`);
+        : Number(windSpeed.value) > LIMITS.MAX_SIDE_WIND ? 'Vent plus fort qu\'à l\'entraînement.'
+          : time < LIMITS.RECOVERY ? 'L\'IA rattrape son départ.' : `Objectif : ${LIMITS.HOLD} s sans dériver.`);
   };
 
   let last = performance.now();
@@ -148,6 +180,8 @@ async function main() {
       flight.data.delete();
       flight = new Flight(mujoco, model, policy, randomStart());
       pending = 0;
+      if (windChosen) applyWind();
+      else showFlightWind();
     }
     // Plafond à 50 ms : après un onglet en arrière-plan, on ne rattrape pas le retard.
     const elapsed = (Math.min(Math.max(now - last, 0), 50) / 1000) * Number(speed.value);

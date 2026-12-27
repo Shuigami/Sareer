@@ -388,3 +388,19 @@ au hasard de 60 s, aucun engin perdu ; un seul est sorti brièvement des limites
 La page tire un départ et un vent au hasard dans les bornes de l'examen « vent ». Elle vérifie position, vitesse,
 inclinaison et cap toutes les 20 ms, mais pas la puissance. « Sur place depuis » repart de zéro à chaque écart.
 Temps réel vérifié sur la machine de dev : 8,0 s simulées en 8,0 s.
+
+### Vent réglable sur la page
+
+On peut changer en plein vol la force (0 à 3 m/s) et la direction du vent horizontal ; le vent vertical du vol ne change
+pas. L'IA s'est entraînée avec un vent constant de 1 m/s au plus : un vent plus fort, ou qui change, sort de ce qu'elle a
+appris. Mesure faite une fois, sur 24 vols par force : calme pendant 3 s, vent d'un coup pendant 5 s, puis demi-tour
+brutal du vent pendant 5 s.
+
+| Vent (m/s) | Engins perdus sur 24 |
+|---|---|
+| 0,5 à 1,5 | 0 |
+| 2 | 3 |
+| 3 | 15 |
+
+Dès 1 m/s, un changement aussi brutal fait toujours sortir un moment des limites du critère, ce qui remet « Sur place
+depuis » à zéro.
