@@ -127,6 +127,19 @@ async function main() {
 
   const speed = document.querySelector<HTMLFormElement>('.controls')!.elements.namedItem('speed') as RadioNodeList;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) speed.value = '0';
+  // Petit écran : une pause sous le pouce, qui reprend à la vitesse d'avant.
+  const pause = document.querySelector<HTMLButtonElement>('#pause')!;
+  let resumeAt = '1';
+  const showPause = () => {
+    if (speed.value !== '0') resumeAt = speed.value;
+    pause.setAttribute('aria-label', speed.value === '0' ? 'Reprendre' : 'Pause');
+  };
+  pause.addEventListener('click', () => {
+    speed.value = speed.value === '0' ? resumeAt : '0';
+    showPause();
+  });
+  document.querySelector('.controls')!.addEventListener('change', showPause);
+  showPause();
   const restart = document.querySelector<HTMLButtonElement>('#restart')!;
   let restartAsked = false;
   restart.addEventListener('click', () => {
@@ -216,14 +229,15 @@ async function main() {
   const header = document.querySelector<HTMLElement>('header')!;
   const compact = matchMedia('(max-width: 48rem), (max-height: 30rem)');
   const ai = document.querySelector<HTMLElement>('.ai')!;
-  document.querySelector<HTMLInputElement>('#show-ai')!.checked = !compact.matches;
+  const timer = document.querySelector<HTMLElement>('.timer')!;
   const resize = () => {
     const [width, height] = [view.clientWidth, view.clientHeight];
     renderer.setSize(width, height);
     // Grand écran : l'engin se décale pour laisser la place aux commandes de l'IA.
     // Petit écran : l'engin est centré dans la place laissée par les instruments, en bas ou à droite, et par le titre.
     const aside = panel.offsetWidth < width;
-    const top = compact.matches && !aside ? header.offsetTop + header.offsetHeight : 0;
+    const title = panel.dataset.sheet ? timer : header; // le volet ouvert remplace le titre par le temps tenu
+    const top = compact.matches && !aside ? title.getBoundingClientRect().bottom : 0;
     const freeWidth = !compact.matches ? width - ai.offsetWidth : aside ? width - panel.offsetWidth : width;
     const freeHeight = compact.matches && !aside ? Math.max(120, height - top - panel.offsetHeight) : height;
     camera.aspect = width / height;
@@ -238,6 +252,31 @@ async function main() {
   watchSize.observe(view);
   watchSize.observe(panel);
   resize();
+
+  // Petit écran : les réglages et les courbes s'ouvrent dans un volet, sous l'engin.
+  const openSheet = document.querySelector<HTMLButtonElement>('#open-sheet')!;
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>('[data-tab]')];
+  const showSheet = (tab?: string) => {
+    if (tab) panel.dataset.sheet = tab;
+    else delete panel.dataset.sheet;
+    openSheet.setAttribute('aria-expanded', String(!!tab));
+    for (const button of tabs) button.setAttribute('aria-pressed', String(button.dataset.tab === tab));
+    panel.scrollTop = 0;
+    resize();
+  };
+  const closeSheet = () => {
+    showSheet();
+    openSheet.focus();
+  };
+  openSheet.addEventListener('click', () => {
+    showSheet('settings');
+    tabs[0].focus();
+  });
+  for (const button of tabs) button.addEventListener('click', () => showSheet(button.dataset.tab));
+  document.querySelector('#close-sheet')!.addEventListener('click', closeSheet);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && panel.dataset.sheet) closeSheet();
+  });
 
   const goal = document.querySelector<HTMLProgressElement>('#goal')!;
   goal.max = LIMITS.HOLD;
