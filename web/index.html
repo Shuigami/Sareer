@@ -38,7 +38,7 @@
       #status { min-height: 1.5em; }
 
       .ai { grid-column: 2; justify-self: end; width: 19rem; margin-bottom: 1.25rem; }
-      #panel:not(:has(#show-ai:checked)) .ai { display: none; }
+      #panel:where(:not(:has(#show-ai:checked))) .ai { display: none; }
       .ai h2 { margin: 0 0 0.5rem; font-size: 1.125rem; font-weight: 560; font-stretch: 112%; }
       .ai ul { margin: 0 0 0.75rem; padding: 0; list-style: none; }
       .ai li { display: grid; grid-template-columns: auto 1fr; font-size: 0.9375rem; line-height: 1.4; }
@@ -66,11 +66,10 @@
       .wind:has(input:focus-visible) #dial { outline: 2px solid var(--ink); outline-offset: 3px; }
 
       .controls { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.75rem; }
-      .controls b, .controls i { font: inherit; }
       fieldset { display: flex; margin: 0; padding: 0; border: 0; }
       .controls label { position: relative; pointer-events: auto; cursor: pointer; }
       .controls input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-      .controls span, button { display: grid; place-items: center; min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--ink); white-space: nowrap; }
+      .controls label span, button { display: grid; place-items: center; min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--ink); white-space: nowrap; }
       .controls label + label span { border-left: 0; }
       .controls label:first-of-type span { border-radius: 1.4rem 0 0 1.4rem; }
       .controls label:last-of-type span { border-radius: 0 1.4rem 1.4rem 0; }
@@ -84,6 +83,12 @@
       footer { margin-left: auto; font-size: 0.8125rem; }
       #notice, #error { grid-column: 1 / -1; }
       #notice:empty, #error:empty { display: none; }
+      /* Ce qui ne sert qu'au petit écran, voir plus bas. */
+      .narrow, .tabs, #pause, #open-sheet { display: none; }
+      .actions { display: contents; }
+      .actions svg, .tabs svg { display: block; width: 1.375rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      #pause, #open-sheet { background: none; color: inherit; }
+      #pause[aria-label='Pause'] .play, #pause[aria-label='Reprendre'] .pause { display: none; }
       .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
       /* Écran peu haut, comme un petit portable : sinon le panneau de l'IA sort par le haut. */
@@ -96,39 +101,91 @@
         #held { font-size: 3.5rem; }
         .training { margin-top: 0.25rem; }
       }
-      /* Mêmes conditions que `compact` dans main.ts, qui recentre l'engin dans la place restante. */
+      /* Petit écran : le vol d'abord, les réglages dans un volet. Mêmes conditions que `compact` dans main.ts,
+         qui recentre l'engin dans la place restante. */
       @media (max-width: 48rem), (max-height: 30rem) {
+        .wide, #panel .hint { display: none; }
+        .narrow { display: inline; }
         body { font-size: 0.9375rem; }
-        #panel { gap: 0.75rem 1rem; padding: 2.5rem 1rem 0.75rem; }
-        #held { font-size: 3rem; }
-        #wind-speed-text { font-size: 1.125rem; }
-        .wind { flex-direction: column-reverse; gap: 0.25rem; text-align: center; }
-        /* Les commandes prennent la place du compteur, à côté de la boussole. */
-        .ai { grid-column: 1; justify-self: stretch; width: auto; margin: 0; }
-        .hold { grid-row: auto; }
-        .training { margin-top: 0.25rem; }
-        .ai h2, .ai .hint, .ai li strong { display: none; }
-        .ai ul { margin-bottom: 0.25rem; }
-        .ai li { grid-template-columns: 5.5rem 1fr; align-items: center; font-size: 0.8125rem; }
-        #panel .lean { margin: 0; font-size: 0.8125rem; }
-        .ai svg { grid-column: 2; height: 1.35rem; }
-        .controls .long { font-size: 0; }
-        #panel:has(#show-ai:checked) .hold { display: none; }
-        .hint { display: none; }
-        #dial { width: 8.5rem; }
+        header { top: 0.75rem; left: 1.25rem; right: 1.25rem; max-width: none; }
+        h1 { font-size: 1.875rem; line-height: 2.75rem; }
+        header p { margin: 0; max-width: 22rem; line-height: 1.4; }
+        header a { position: absolute; top: 0; right: 0; line-height: 2.75rem; }
+
+        #panel { gap: 0.875rem 1.25rem; padding: 2.5rem 1.25rem 0.75rem; }
+        .hold, .controls { display: contents; }
+        .ai, .training, .tabs, #panel:not([data-sheet]) :is(fieldset, .shapes), .controls .show-ai { display: none; }
+        .timer { min-width: 0; }
+        #held { font-size: min(11.5vw, 2.8rem); line-height: 1; white-space: nowrap; }
+        #status { min-height: 2.7em; font-size: 0.875rem; line-height: 1.35; }
+        .wind { flex-direction: column; gap: 0.5rem; line-height: 1.35; text-align: center; white-space: nowrap; }
+        .wind strong { display: inline; }
+        #wind-speed-text { font: inherit; font-weight: 560; }
+        #wind-from-text { display: block; }
+        #dial { width: min(9.75rem, 40vw); }
         #dial text { display: none; }
-        .controls { gap: 0.5rem; }
-        fieldset { order: 1; }
-        footer { order: 2; }
-        .controls span, button { padding: 0 0.7rem; }
-        footer { margin: 0; font-size: 0.75rem; }
+        .tabs, .ai, .training, .actions, .controls > *, #panel > p { grid-column: 1 / -1; }
+        .actions { display: flex; gap: 0.5rem; }
+        .actions button { min-height: 3rem; }
+        #restart { flex: 1; }
+        #pause { display: grid; width: 3rem; padding: 0; }
+        #open-sheet { display: grid; }
+        #notice { font-size: 0.8125rem; line-height: 1.35; }
+        footer { margin: 0; font-size: 0.75rem; line-height: 1.35; }
+        #panel:not([data-sheet]) .rest { display: none; }
+
+        /* Volet ouvert : le temps tenu et le vent montent à la place du titre, l'engin reste visible entre les deux. */
+        body:has(#panel[data-sheet]) header { visibility: hidden; }
+        #panel[data-sheet] { grid-template-columns: minmax(0, 1fr); align-content: start; max-height: calc(100% - 9rem);
+          padding: 0.5rem 1.25rem 0.75rem; overflow-y: auto; pointer-events: auto; background: #ecd3a8; border-radius: 1.25rem 1.25rem 0 0; }
+        [data-sheet] .actions, [data-sheet] #dial, [data-sheet] .timer :is(label, progress) { display: none; }
+        [data-sheet] :is(.timer, .wind) { position: fixed; top: 0.75rem; }
+        [data-sheet] .timer { left: 1.25rem; max-width: calc(100% - 10.5rem); }
+        [data-sheet] .wind { right: 1.25rem; padding-top: 0.25rem; text-align: right; }
+        [data-sheet] #held { font-size: 1.875rem; line-height: 1.2; }
+        [data-sheet] #status { min-height: 0; }
+        .tabs { order: -1; gap: 1.5rem; }
+        [data-sheet] .tabs { display: flex; }
+        .tabs button { min-height: 3rem; padding: 0; background: none; color: inherit; border: solid transparent; border-width: 3px 0; border-radius: 0; }
+        .tabs button[aria-pressed='true'] { border-bottom-color: var(--ink); }
+        .tabs #close-sheet { width: 3rem; margin: 0 -0.75rem 0 auto; }
+        [data-sheet='settings'] .training { display: flex; margin: 0; }
+        .training input { height: 2.75rem; }
+        #panel .training .hint { display: block; line-height: 1.4; min-height: 2.8em; }
+        [data-sheet='ai'] .ai { display: block; justify-self: stretch; width: auto; margin: 0; }
+        #panel[data-sheet='ai'] :is(fieldset, .shapes) { display: none; }
+        .ai h2 { display: none; }
+        .ai ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem 1.25rem; }
+        .ai li { grid-template-columns: minmax(0, 1fr); line-height: 1.3; white-space: nowrap; }
+        .ai li strong { text-align: left; }
+        .ai svg { height: 1.5rem; }
+        #panel .lean { margin: 0; }
+        fieldset legend.hidden { position: static; width: auto; height: auto; padding: 0 0 0.25rem; clip-path: none; }
+        fieldset label { flex: 1 1 auto; }
+        .controls label span { padding: 0 0.5rem; font-size: min(1em, 4.2vw); }
+        .controls .shapes { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; }
+        .controls .shapes input { position: static; width: 1.5rem; height: 1.5rem; opacity: 1; accent-color: var(--ink); }
+        #panel .shapes span { padding: 0; border: 0; background: none; color: inherit; }
+        [data-sheet] :is(#notice, footer) { order: 1; }
       }
+      /* Téléphone couché : les instruments passent à droite. */
       @media (max-height: 30rem) {
-        #panel { inset: 0 0 0 auto; width: 25rem; align-content: safe end; overflow-y: auto; pointer-events: auto; padding: 0.75rem 1rem 0.75rem 3rem;
-          background: linear-gradient(90deg, transparent, #ecd3a8cc 25%); }
-        #dial { width: 7rem; }
+        header { right: auto; }
         header p { font-size: 0; } /* ne garde que le lien */
-        header a { font-size: 0.9375rem; }
+        header a { position: static; font-size: 0.9375rem; }
+        #panel, #panel[data-sheet] { inset: 0 0 0 auto; width: min(23.75rem, 55%); max-height: none; overflow-y: auto; pointer-events: auto; }
+        #panel { grid-template-columns: minmax(0, 1fr); align-content: safe space-between; gap: 0.5rem; padding: 0.75rem 1.25rem 0.75rem 3.5rem;
+          background: linear-gradient(90deg, transparent, #ecd3a8d9 35%); }
+        #panel[data-sheet] { padding-left: 1.25rem; border-radius: 1.25rem 0 0 1.25rem; }
+        .timer { grid-column: 1; }
+        #held { font-size: 2.8rem; }
+        #status { min-height: 1.35em; }
+        .wind { grid-column: 1; justify-self: stretch; flex-direction: row; justify-content: space-between; text-align: left; }
+        #dial { width: min(9rem, 36vh); }
+        #panel:not([data-sheet]) footer { position: fixed; left: 1.25rem; bottom: 0.75rem; max-width: 40%; }
+        [data-sheet] .timer { max-width: 40%; }
+        [data-sheet] .wind { top: auto; right: auto; bottom: 0.75rem; left: 1.25rem; text-align: left; }
+        #notice { order: 1; } /* après les boutons, qui doivent rester à l'écran */
       }
     </style>
   </head>
@@ -136,11 +193,16 @@
     <main id="view">
       <header>
         <h1>Sareer</h1>
-        <p>Une IA tient cet ornithoptère sur place, face au vent. Personne ne lui a montré comment voler : elle a
-          appris par essais et erreurs. <a href="comment-ca-marche.html">Comment ça marche</a></p>
+        <p>Une IA tient cet ornithoptère <span class="wide">sur place, </span>face au vent. <span class="wide">Personne
+          ne lui a montré comment voler : elle</span><span class="narrow">Elle</span> a appris par essais et erreurs. <a href="comment-ca-marche.html">Comment ça marche</a></p>
       </header>
     </main>
     <section id="panel" aria-label="Vol en cours">
+      <div class="tabs">
+        <button type="button" data-tab="settings">Réglages</button>
+        <button type="button" data-tab="ai">Ce que fait l'IA</button>
+        <button type="button" id="close-sheet" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+      </div>
       <div class="ai">
         <h2>Ce que fait l'IA</h2>
         <ul id="commands"></ul>
@@ -148,10 +210,12 @@
         <p class="hint">Les 5 dernières secondes, les trois dernières courbes agrandies. Traits verticaux : tu as changé le vent.</p>
       </div>
       <div class="hold">
-        <label for="goal">Sur place depuis</label>
-        <strong id="held">0,0 s</strong>
-        <progress id="goal" value="0" max="10"></progress>
-        <p id="status" role="status">Chargement de la simulation…</p>
+        <div class="timer">
+          <label for="goal">Sur place depuis</label>
+          <strong id="held">0,0 s</strong>
+          <progress id="goal" value="0" max="10"></progress>
+          <p id="status" role="status">Chargement de la simulation…</p>
+        </div>
         <div class="training">
           <label for="stage">Entraînement de l'IA</label> <strong id="stage-text"></strong>
           <input type="range" id="stage" min="0" max="4" value="4" autocomplete="off" disabled />
@@ -178,7 +242,11 @@
       <p id="notice" role="status"></p>
       <p id="error" role="alert"></p>
       <form class="controls">
-        <button id="restart" type="button" disabled>Nouveau vol</button>
+        <div class="actions">
+          <button id="restart" type="button" disabled>Nouveau vol</button>
+          <button id="pause" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M8 5v14M16 5v14" /><path class="play" d="M7 4l13 8-13 8z" /></svg></button>
+          <button id="open-sheet" type="button" aria-controls="panel" aria-expanded="false">Réglages</button>
+        </div>
         <fieldset>
           <legend class="hidden">Vitesse</legend>
           <label><input type="radio" name="speed" value="0" /><span>Pause</span></label>
@@ -186,9 +254,9 @@
           <label><input type="radio" name="speed" value="0.1" aria-label="Ralenti ×10" /><span>×10</span></label>
           <label><input type="radio" name="speed" value="1" checked /><span>Temps réel</span></label>
         </fieldset>
-        <label><input type="checkbox" id="show-ai" /><span class="alone"><b>Commandes<i class="long"> de l'IA</i></b></span></label>
-        <label><input type="checkbox" id="physics" /><span class="alone"><b>Formes<i class="long"> simulées</i></b></span></label>
-        <footer>Projet de fan non officiel, inspiré de l'univers de Dune, sans lien avec ses ayants droit.</footer>
+        <label class="show-ai"><input type="checkbox" id="show-ai" checked autocomplete="off" /><span class="alone">Commandes de l'IA</span></label>
+        <label class="shapes"><input type="checkbox" id="physics" /><span class="alone">Formes simulées</span></label>
+        <footer>Projet de fan non officiel, inspiré de l'univers de Dune<span class="rest">, sans lien avec ses ayants droit</span>.</footer>
       </form>
     </section>
     <script type="module" src="/src/main.ts"></script>
